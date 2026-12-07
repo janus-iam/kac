@@ -1,0 +1,81 @@
+# AGENTS.md
+
+Guidance for AI agents working in **janus-caas** (Keycloak CaaS via OpenTofu).
+
+## Stack
+
+- **CLI**: OpenTofu (`tofu`), never `terraform` for commands or docs in this repo
+- **Provider**: `keycloak/keycloak` `>= 5.11.0`
+- **HCL**: keep the language block as `terraform { ... }` (OpenTofu compatibility); do not rename it to `tofu {`
+- **Env vars**: still `TF_VAR_*` (OpenTofu-compatible)
+
+## Where code runs
+
+| Stack | Path | Who runs it |
+|-------|------|-------------|
+| Bootstrap | `init/` | **Developer machine only** (admin password) |
+| Day-2 | root `main.tf` + `modules/` | **CI only** (client `tofu` credentials) |
+
+Do **not** add `init/` to GitHub Actions. Do **not** instruct developers to apply day-2 locally as the normal path.
+
+## Layout
+
+- `init/` — creates confidential Keycloak client `tofu` in `master` + admin role
+- `modules/realms` — `prod` (canens), `dev` (proca), `ops` (carna)
+- `modules/realm_master_ro_account` — read-only master user (`view-realm` only)
+- `modules/oidc_clients` — public PKCE clients from YAML
+- `applications/{prod,dev,ops}.yaml` — app definitions per realm
+
+## Conventions
+
+### OpenTofu / Keycloak
+
+- Automation client id default: `tofu` (not `terraform`)
+- OIDC app clients: `access_type = "PUBLIC"`, `pkce_code_challenge_method = "S256"`, `login_theme = "keycloak"`
+- Prefer modules under `modules/`; wire them from root `main.tf`
+- Prefer `for_each` over `count`
+- No `outputs.tf` in this repo — do not reintroduce outputs unless asked
+- Do not commit `*.tfstate`, `*.tfvars`, or secrets
+
+### Realms
+
+- **prod/dev**: user attributes `hash` and `picture` (admin-only edit); `picture` has URI validator; `hash` in default OIDC via profile/client mapper; `picture` via optional `picture` scope
+- **ops**: management apps / Traefik OIDC; `ssl_required = "external"` hardcoded
+
+### Applications YAML
+
+```yaml
+app-id:
+  display_name: ...
+  description: ...
+  valid_redirect_uris:
+    - https://...
+```
+
+Keys = `client_id`. Loaded with `yamldecode(file(...))` and `for_each`.
+
+## Commands
+
+```bash
+# Bootstrap (laptop)
+cd init && tofu init && tofu apply -var-file=main.tfvars
+
+# Validate
+tofu fmt -recursive && tofu validate
+cd init && tofu validate
+
+# Day-2 local debug only (normally CI)
+just apply-main <client-secret>
+```
+
+CI: `.github/workflows/keycloak.yml` — `tofu plan` on PR, `tofu apply` on `main`. Secrets: `KC_URL`, `KC_CLIENT_ID`, `KC_CLIENT_SECRET`.
+
+## Security
+
+- Never put Keycloak admin password or `init/` state in CI
+- Treat state as sensitive (`client_secret` is stored there)
+- Rotate automation client secret if state leaked
+
+## Style
+
+Follow `.agents/skills/terraform-style-guide` for HCL style, but say **OpenTofu** / run **`tofu`** in user-facing text and scripts for this project.

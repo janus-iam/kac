@@ -1,0 +1,21 @@
+# Keys are OIDC client_id values for the dev (proca) realm.
+
+example-app:
+  display_name: Example App
+  description: Sample public PKCE OIDC client
+  homepage_url: https://app.dev.example.com/
+  valid_redirect_uris:
+    - https://app.dev.example.com/*
+    - http://localhost:3000/*
+
+domus-web:
+  display_name: Domus
+  description: Manage and look after your Janus identity.
+  homepage_url: http://localhost:3001/
+  optional_scopes:
+    - address
+    - phone
+    - plain_email
+  valid_redirect_uris:
+    - http://localhost:3001/*
+    - http://localhost:3000/*

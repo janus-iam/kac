@@ -1,0 +1,8 @@
+# Keys are OIDC client_id values for the prod (canens) realm.
+
+example-app:
+  display_name: Example App
+  description: Sample public PKCE OIDC client
+  homepage_url: https://app.example.com/
+  valid_redirect_uris:
+    - https://app.example.com/*
