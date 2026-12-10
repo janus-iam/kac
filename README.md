@@ -127,3 +127,4 @@ Clients are created as `PUBLIC` with PKCE `S256`, `login_theme = "keycloak"`, co
 - `*.tfstate` and `*.tfvars` are gitignored — never commit them (`client_secret` lives in state).
 - Day-2 state is stored in R2 and encrypted client-side with `TF_STATE_PASSPHRASE`; never commit the passphrase or R2 API keys.
 - Rotate the automation client secret if state was ever exposed in git history.
+
