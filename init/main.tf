@@ -10,6 +10,10 @@ resource "keycloak_openid_client" "automation" {
   implicit_flow_enabled        = false
   direct_access_grants_enabled = false
 
+  # Full Scope Allowed is deprecated (Keycloak 26.8+). Roles in tokens are the
+  # intersection of service-account grants and this client's role scope mappings.
+  full_scope_allowed = false
+
   client_secret = var.client_secret
 }
 
@@ -47,4 +51,13 @@ resource "keycloak_openid_client_service_account_realm_role" "admin" {
   realm_id                = var.realm_id
   service_account_user_id = keycloak_openid_client.automation.service_account_user_id
   role                    = data.keycloak_role.admin[0].name
+}
+
+# Allow admin into the access token once Full Scope Allowed is off.
+resource "keycloak_generic_role_mapper" "admin_scope" {
+  count = var.assign_admin_role ? 1 : 0
+
+  realm_id  = var.realm_id
+  client_id = keycloak_openid_client.automation.id
+  role_id   = data.keycloak_role.admin[0].id
 }
