@@ -39,7 +39,7 @@ Do **not** add `init/` to GitHub Actions. Do **not** instruct developers to appl
 
 ### Realms
 
-- **prod/dev**: user attributes `hash` and `picture` (admin-only edit); `picture` has URI validator; `hash` in default OIDC via profile/client mapper; `picture` via optional `picture` scope
+- **prod/dev**: user attributes `hash` and `picture` (admin-only edit); `picture` defaults to `1.jpg`, pattern `digits.jpg` with optional `?v=`; `hash` in default OIDC via profile/client mapper; `picture` via optional `picture` scope
 - **ops**: management apps / Traefik OIDC; `ssl_required = "external"` hardcoded
 
 ### Applications YAML

@@ -140,8 +140,9 @@ resource "keycloak_realm_user_profile" "app" {
   }
 
   attribute {
-    name         = "picture"
-    display_name = "Picture"
+    name          = "picture"
+    display_name  = "Picture"
+    default_value = "1.jpg"
 
     permissions {
       view = ["admin"]
@@ -149,7 +150,10 @@ resource "keycloak_realm_user_profile" "app" {
     }
 
     validator {
-      name = "uri"
+      name = "pattern"
+      config = {
+        pattern = "^[0-9]+[.]jpg([?]v=[0-9]+)?$"
+      }
     }
   }
 }
@@ -208,7 +212,7 @@ resource "keycloak_openid_client_scope" "picture" {
 
   realm_id                            = keycloak_realm.app[each.key].id
   name                                = "picture"
-  description                         = "Includes the user picture URL claim when requested"
+  description                         = "Includes the user picture claim when requested"
   consent_screen_text                 = "Profile picture"
   include_in_token_scope              = true
   include_in_openid_provider_metadata = true

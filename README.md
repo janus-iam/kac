@@ -31,7 +31,7 @@ Provider: [`keycloak/keycloak`](https://registry.opentofu.org/providers/keycloak
 On **prod** / **dev**:
 
 - `hash` — admin-only; included by default via the `profile` scope and on each OIDC client
-- `picture` — admin-only, URI validator; available when the optional `picture` scope is requested
+- `picture` — admin-only, defaults to `1.jpg`, pattern `digits.jpg` with optional `?v=`; available when the optional `picture` scope is requested
 - `plain_email`, `phone`, and `address` — optional scopes granted only to clients that list them under `optional_scopes`
 
 ## Bootstrap (`init/` — developer machine only)

@@ -28,7 +28,7 @@ resource "keycloak_user" "dev" {
   attributes = {
     plain_email = "${each.value}@example.com"
     hash        = sha256(each.value)
-    picture     = "https://api.dicebear.com/9.x/thumbs/svg?seed=${each.value}"
+    picture     = "1.jpg"
   }
 
   initial_password {
