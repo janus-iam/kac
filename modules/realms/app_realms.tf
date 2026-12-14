@@ -130,8 +130,9 @@ resource "keycloak_realm_user_profile" "app" {
   }
 
   attribute {
-    name         = "hash"
-    display_name = "Hash"
+    name          = "hash"
+    display_name  = "Hash"
+    default_value = "pistache"
 
     permissions {
       view = ["admin"]
