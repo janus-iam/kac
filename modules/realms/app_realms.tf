@@ -7,6 +7,10 @@ resource "keycloak_realm" "app" {
   enabled           = true
   ssl_required      = "external"
 
+  remember_me                          = true
+  sso_session_idle_timeout_remember_me = "14d"
+  sso_session_max_lifespan_remember_me = "30d"
+
   internationalization {
     supported_locales = ["en"]
     default_locale    = "en"
