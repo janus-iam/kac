@@ -37,6 +37,9 @@ resource "keycloak_openid_client" "app" {
   base_url            = each.value.homepage_url
   valid_redirect_uris = each.value.valid_redirect_uris
   web_origins         = ["+"]
+
+  # Omit when unset so Keycloak keeps the default: no back-channel logout.
+  backchannel_logout_url = try(each.value.backchannel_logout_url, null)
 }
 
 resource "keycloak_client_scope_assignments" "app" {
