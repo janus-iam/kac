@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI agents working in **janus-caas** (Keycloak CaaS via OpenTofu).
+Guidance for AI agents working in **janus-kac** (Keycloak KaC via OpenTofu).
 
 ## Stack
 

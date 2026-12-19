@@ -71,7 +71,7 @@ jobs:
             --arg run_url "$RUN_URL" \
             --arg repo "${{ github.repository }}" \
             '{
-              username: "janus-caas drift",
+              username: "janus-kac drift",
               embeds: [{
                 title: "Keycloak drift detected",
                 description: ("`" + $repo + "`: `tofu plan -refresh-only` returned exit code 2 — live Keycloak differs from OpenTofu state."),

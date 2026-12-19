@@ -7,6 +7,7 @@ example-app:
   valid_redirect_uris:
     - https://app.dev.example.com/*
     - http://localhost:3000/*
+  backchannel_logout_url: https://app.dev.example.com/backchannel_logout
 
 domus-web:
   display_name: Domus

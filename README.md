@@ -1,4 +1,4 @@
-# janus-caas
+# Janus Keycloak as Code
 
 OpenTofu configuration that provisions [Keycloak](https://www.keycloak.org/) as IAM-as-a-Service for Janus: realms, a read-only master viewer, and public PKCE OIDC clients.
 
