@@ -69,13 +69,15 @@ cd init && tofu validate
 just apply-main <client-secret>
 ```
 
-CI: `.github/workflows/keycloak.yml` — `tofu plan` on PR, `tofu apply` on `main`. Secrets: `KC_URL`, `KC_CLIENT_ID`, `KC_CLIENT_SECRET`.
+CI: `.github/workflows/keycloak.yml` — `tofu plan` on PR with read-only secrets, `tofu apply` on `main` with write secrets. Plan secrets: `KC_URL`, `KC_PLAN_CLIENT_ID`, `KC_PLAN_CLIENT_SECRET`, `R2_PLAN_ACCESS_KEY_ID`, `R2_PLAN_SECRET_ACCESS_KEY`. Apply secrets (GitHub Environment `apply`): `KC_APPLY_CLIENT_ID`, `KC_APPLY_CLIENT_SECRET`, `R2_APPLY_ACCESS_KEY_ID`, `R2_APPLY_SECRET_ACCESS_KEY`. Shared: `KC_REALM_VIEWER_USERNAME`, `KC_REALM_VIEWER_PASSWORD`, `TF_STATE_PASSPHRASE`. Required PR check: `tofu-plan`. A PR that changes `.github/workflows/keycloak.yml` skips the secret-bearing plan job and fails `tofu-plan`.
 
 ## Security
 
 - Never put Keycloak admin password or `init/` state in CI
 - Treat state as sensitive (`client_secret` is stored there)
 - Rotate automation client secret if state leaked
+- PR plan must use the read-only Keycloak client and R2 token; never give plan jobs the apply credentials
+- `modules/realm_master_ro_account` password has no default; CI must pass `TF_VAR_realm_viewer_password`
 
 ## Style
 

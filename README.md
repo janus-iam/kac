@@ -54,21 +54,25 @@ Run this once (or when rotating the automation client) on your laptop. CI never 
    tofu apply -var-file=main.tfvars
    ```
 
-3. Copy the `tofu` client secret from the Keycloak admin console (Clients → `tofu` → Credentials) into GitHub Actions secrets (`KC_CLIENT_ID`, `KC_CLIENT_SECRET`, plus `KC_URL`) so CI can run day-2.
+3. Copy the `tofu` client secret from the Keycloak admin console (Clients → `tofu` → Credentials) into the GitHub Environment `apply` secrets (`KC_APPLY_CLIENT_ID`, `KC_APPLY_CLIENT_SECRET`, plus repository secret `KC_URL`) so CI can apply day-2. Create a separate read-only Keycloak client for PR plans (`KC_PLAN_CLIENT_ID`, `KC_PLAN_CLIENT_SECRET`).
 
 ## Day-2 (CI only)
 
 Day-2 is **not** meant to be applied from a developer machine. Push or open a PR; [`.github/workflows/keycloak.yml`](.github/workflows/keycloak.yml) handles it:
 
-- **pull_request** → `tofu plan`
-- **push to `main`** → `tofu apply -auto-approve`
+- **pull_request** → `tofu plan` with **read-only** Keycloak and R2 credentials
+- **push to `main`** → `tofu apply -auto-approve` with **write** credentials from the GitHub Environment `apply`
+
+Plan runs from the workflow on `main` (`pull_request_target`). If a PR changes [`.github/workflows/keycloak.yml`](.github/workflows/keycloak.yml), the secret-bearing plan job is skipped and the required check **`tofu-plan`** fails. Secret-free validation still runs in [`.github/workflows/validate.yml`](.github/workflows/validate.yml).
 
 State lives in **Cloudflare R2** (S3-compatible) with OpenTofu client-side encryption. Configure [`backend.tf`](backend.tf): replace `REPLACE_BUCKET` and `REPLACE_ACCOUNT_ID` with your R2 bucket name and Cloudflare account ID.
 
 ### R2 prerequisites (once)
 
 1. Create an R2 bucket and enable **versioning**.
-2. Create a **bucket-scoped** R2 API token with Object Read & Write.
+2. Create two **bucket-scoped** R2 API tokens:
+   - **Plan:** Object Read, plus write/delete on the OpenTofu lockfile object (`*.tflock`) so `tofu plan` can take and release the state lock.
+   - **Apply:** Object Read & Write for state and lockfile updates.
 3. Generate a strong passphrase for OpenTofu state encryption.
 
 ### One-time state migration
@@ -88,18 +92,47 @@ After that, leave applies to CI. `init/` state stays on the laptop (not remoted)
 
 ### GitHub secrets
 
-Day-2 inputs mirror local `main.tfvars` (gitignored). Set these repository secrets:
+Day-2 inputs mirror local `main.tfvars` (gitignored). Plan and apply use different Keycloak and R2 credentials. Do not reuse the write credentials on pull requests.
+
+**Repository secrets** (PR plan, drift, and shared apply inputs):
 
 | Secret | Maps to / purpose |
 |--------|-------------------|
 | `KC_URL` | `TF_VAR_keycloak_url` |
-| `KC_CLIENT_ID` | `TF_VAR_automation_client_id` |
-| `KC_CLIENT_SECRET` | `TF_VAR_automation_client_secret` |
+| `KC_PLAN_CLIENT_ID` | `TF_VAR_automation_client_id` for plan — read-only Keycloak client |
+| `KC_PLAN_CLIENT_SECRET` | `TF_VAR_automation_client_secret` for plan |
 | `KC_REALM_VIEWER_USERNAME` | `TF_VAR_realm_viewer_username` |
-| `KC_REALM_VIEWER_PASSWORD` | `TF_VAR_realm_viewer_password` |
-| `AWS_ACCESS_KEY_ID` | `AWS_ACCESS_KEY_ID` — R2 **Access Key ID** (from R2 → Manage R2 API Tokens), not a Cloudflare API token |
-| `AWS_SECRET_ACCESS_KEY` | `AWS_SECRET_ACCESS_KEY` — matching R2 **Secret Access Key** |
+| `KC_REALM_VIEWER_PASSWORD` | `TF_VAR_realm_viewer_password` — required; the module has no default password |
+| `R2_PLAN_ACCESS_KEY_ID` | Plan R2 **Access Key ID** (from R2 → Manage R2 API Tokens), not a Cloudflare API token |
+| `R2_PLAN_SECRET_ACCESS_KEY` | Matching plan R2 **Secret Access Key** |
 | `TF_STATE_PASSPHRASE` | `TF_VAR_state_encryption_passphrase` (≥ 16 chars) |
+
+**Environment `apply` secrets** (push to `main` only; restrict the environment to branch `main`):
+
+| Secret | Maps to / purpose |
+|--------|-------------------|
+| `KC_APPLY_CLIENT_ID` | `TF_VAR_automation_client_id` for apply — write-capable `tofu` client |
+| `KC_APPLY_CLIENT_SECRET` | `TF_VAR_automation_client_secret` for apply |
+| `R2_APPLY_ACCESS_KEY_ID` | Apply R2 **Access Key ID** |
+| `R2_APPLY_SECRET_ACCESS_KEY` | Matching apply R2 **Secret Access Key** |
+
+The apply job also reads the shared repository secrets (`KC_URL`, viewer credentials, `TF_STATE_PASSPHRASE`). Keep write credentials off repository secrets so a pull-request workflow cannot request them.
+
+The previous names `KC_CLIENT_ID`, `KC_CLIENT_SECRET`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` are unused after this split.
+
+The plan Keycloak client must be confidential, use a service account, and have read-only admin roles sufficient for `tofu plan` (realm, client, user, and role reads). It must not have the master `admin` role.
+
+### `main` branch protection
+
+Repo files cannot enable GitHub branch protection. After this workflow is on `main`, protect `main` and:
+
+1. Require a pull request before merging.
+2. Require the status check **`tofu-plan`** (job name in `Keycloak CI/CD`). Do not require `tofu-plan-run`; that job is skipped when the workflow file changes, and a skipped job counts as success.
+3. Optionally require `tofu-validate`.
+4. Restrict who can push to `main`.
+5. Keep repository forking disabled.
+
+A PR that edits `.github/workflows/keycloak.yml` is expected to fail `tofu-plan`. Review that workflow change on `main` before relying on plan output again.
 
 ## OIDC applications
 
@@ -128,3 +161,4 @@ Clients are created as `PUBLIC` with PKCE `S256`, `login_theme = "keycloak"`, co
 - `*.tfstate` and `*.tfvars` are gitignored — never commit them (`client_secret` lives in state).
 - Day-2 state is stored in R2 and encrypted client-side with `TF_STATE_PASSPHRASE`; never commit the passphrase or R2 API keys.
 - Rotate the automation client secret if state was ever exposed in git history.
+- Rotate the realm viewer password if the old module default was ever used; the password now comes only from `KC_REALM_VIEWER_PASSWORD`.

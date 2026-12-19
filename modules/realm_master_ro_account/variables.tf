@@ -11,9 +11,9 @@ variable "username" {
 }
 
 variable "password" {
-  description = "Initial password for the read-only realm viewer account."
+  description = "Password for the read-only realm viewer account. Required; no default."
   type        = string
-  default     = "LMV$86%4fqe@kClr1lwPDBS"
+  sensitive   = true
 }
 
 variable "email" {

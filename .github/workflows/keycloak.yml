@@ -1,27 +1,69 @@
 name: Keycloak CI/CD
+
 on:
-  pull_request:
+  # Plan uses the workflow from the default branch so a PR cannot rewrite
+  # the job that receives secrets.
+  pull_request_target:
   push:
     branches: ['main']
 
+permissions:
+  contents: read
+
 jobs:
-  tofu:
+  guard:
+    name: workflow-guard
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    outputs:
+      workflow_changed: ${{ steps.diff.outputs.workflow_changed }}
+    steps:
+      - name: Check out base commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+
+      - name: Detect Keycloak workflow changes
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$HEAD_SHA"
+          changed="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- .github/workflows/keycloak.yml)"
+          if [ -n "$changed" ]; then
+            echo "workflow_changed=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::.github/workflows/keycloak.yml changed. The secret-bearing plan job will not run."
+          else
+            echo "workflow_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  plan:
+    name: tofu-plan-run
+    needs: guard
+    if: github.event_name == 'pull_request_target' && needs.guard.outputs.workflow_changed == 'false'
     runs-on: ubuntu-latest
     env:
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_PLAN_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_PLAN_SECRET_ACCESS_KEY }}
       AWS_EC2_METADATA_DISABLED: "true"
       TF_VAR_keycloak_url: ${{ secrets.KC_URL }}
-      TF_VAR_automation_client_id: ${{ secrets.KC_CLIENT_ID }}
-      TF_VAR_automation_client_secret: ${{ secrets.KC_CLIENT_SECRET }}
+      TF_VAR_automation_client_id: ${{ secrets.KC_PLAN_CLIENT_ID }}
+      TF_VAR_automation_client_secret: ${{ secrets.KC_PLAN_CLIENT_SECRET }}
       TF_VAR_realm_viewer_username: ${{ secrets.KC_REALM_VIEWER_USERNAME }}
       TF_VAR_realm_viewer_password: ${{ secrets.KC_REALM_VIEWER_PASSWORD }}
       TF_VAR_state_encryption_passphrase: ${{ secrets.TF_STATE_PASSPHRASE }}
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out pull request commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
       - uses: opentofu/setup-opentofu@v2
 
-      - name: Check required secrets
+      - name: Check required plan secrets
         run: |
           missing=0
           for name in \
@@ -40,7 +82,7 @@ jobs:
             fi
           done
           if [ "$missing" -ne 0 ]; then
-            echo "::error::Required secrets: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, KC_URL, KC_CLIENT_ID, KC_CLIENT_SECRET, KC_REALM_VIEWER_USERNAME, KC_REALM_VIEWER_PASSWORD, TF_STATE_PASSPHRASE"
+            echo "::error::Required plan secrets: R2_PLAN_ACCESS_KEY_ID, R2_PLAN_SECRET_ACCESS_KEY, KC_URL, KC_PLAN_CLIENT_ID, KC_PLAN_CLIENT_SECRET, KC_REALM_VIEWER_USERNAME, KC_REALM_VIEWER_PASSWORD, TF_STATE_PASSPHRASE"
             exit 1
           fi
 
@@ -48,9 +90,79 @@ jobs:
         run: tofu init
 
       - name: tofu Plan
-        if: github.event_name == 'pull_request'
         run: tofu plan -no-color
 
+  # Always-running PR check. Require this name in branch protection.
+  # A skipped plan job must not count as a passing required check.
+  plan-check:
+    name: tofu-plan
+    needs: [guard, plan]
+    if: always() && github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a successful read-only plan
+        env:
+          GUARD_RESULT: ${{ needs.guard.result }}
+          PLAN_RESULT: ${{ needs.plan.result }}
+          WORKFLOW_CHANGED: ${{ needs.guard.outputs.workflow_changed }}
+        run: |
+          set -euo pipefail
+          if [ "$WORKFLOW_CHANGED" = "true" ] || [ "$GUARD_RESULT" != "success" ]; then
+            echo "::error::Secret-bearing plan skipped because .github/workflows/keycloak.yml changed or the workflow guard failed."
+            exit 1
+          fi
+          if [ "$PLAN_RESULT" != "success" ]; then
+            echo "::error::tofu-plan-run result: $PLAN_RESULT"
+            exit 1
+          fi
+
+  apply:
+    name: tofu-apply
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: apply
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_APPLY_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_APPLY_SECRET_ACCESS_KEY }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      TF_VAR_keycloak_url: ${{ secrets.KC_URL }}
+      TF_VAR_automation_client_id: ${{ secrets.KC_APPLY_CLIENT_ID }}
+      TF_VAR_automation_client_secret: ${{ secrets.KC_APPLY_CLIENT_SECRET }}
+      TF_VAR_realm_viewer_username: ${{ secrets.KC_REALM_VIEWER_USERNAME }}
+      TF_VAR_realm_viewer_password: ${{ secrets.KC_REALM_VIEWER_PASSWORD }}
+      TF_VAR_state_encryption_passphrase: ${{ secrets.TF_STATE_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: opentofu/setup-opentofu@v2
+
+      - name: Check required apply secrets
+        run: |
+          missing=0
+          for name in \
+            AWS_ACCESS_KEY_ID \
+            AWS_SECRET_ACCESS_KEY \
+            TF_VAR_keycloak_url \
+            TF_VAR_automation_client_id \
+            TF_VAR_automation_client_secret \
+            TF_VAR_realm_viewer_username \
+            TF_VAR_realm_viewer_password \
+            TF_VAR_state_encryption_passphrase
+          do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing or empty: $name (check the matching GitHub Actions secret name)"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::Required apply secrets: R2_APPLY_ACCESS_KEY_ID, R2_APPLY_SECRET_ACCESS_KEY, KC_URL, KC_APPLY_CLIENT_ID, KC_APPLY_CLIENT_SECRET, KC_REALM_VIEWER_USERNAME, KC_REALM_VIEWER_PASSWORD, TF_STATE_PASSPHRASE"
+            exit 1
+          fi
+
+      - name: tofu Init
+        run: tofu init
+
       - name: tofu Apply
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: tofu apply -auto-approve
