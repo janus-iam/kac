@@ -50,9 +50,10 @@ app-id:
   description: ...
   valid_redirect_uris:
     - https://...
+  backchannel_logout_url: https://...  # optional
 ```
 
-Keys = `client_id`. Loaded with `yamldecode(file(...))` and `for_each`.
+Keys = `client_id`. Loaded with `yamldecode(file(...))` and `for_each`. `backchannel_logout_url` is optional: when omitted, the client is left without a back-channel logout URL (Keycloak default).
 
 ## Commands
 

@@ -117,9 +117,10 @@ my-app:
   valid_redirect_uris:
     - https://app.example.com/*
     - http://localhost:3000/*
+  backchannel_logout_url: https://...  # optional
 ```
 
-Clients are created as `PUBLIC` with PKCE `S256`, `login_theme = "keycloak"`, consent required, and a `hash` protocol mapper. Changes land via CI after merge to `main`.
+Clients are created as `PUBLIC` with PKCE `S256`, `login_theme = "keycloak"`, consent required, and a `hash` protocol mapper. `backchannel_logout_url` is optional; omit it to leave Keycloak back-channel logout unset. Changes land via CI after merge to `main`.
 
 ## Security notes
 
