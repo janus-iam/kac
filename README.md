@@ -130,7 +130,7 @@ Repo files cannot enable GitHub branch protection. After this workflow is on `ma
 2. Require the status check **`tofu-plan`** (job name in `Keycloak CI/CD`). Do not require `tofu-plan-run`; that job is skipped when the workflow file changes, and a skipped job counts as success.
 3. Optionally require `tofu-validate`.
 4. Restrict who can push to `main`.
-5. Keep repository forking disabled.
+5. Prefer keeping repository forking disabled. If the repo is public or forking is enabled, require approval for fork pull request workflows, and treat `pull_request_target` plan jobs as untrusted-code execution with the read-only plan credentials.
 
 A PR that edits `.github/workflows/keycloak.yml` is expected to fail `tofu-plan`. Review that workflow change on `main` before relying on plan output again.
 
