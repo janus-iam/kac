@@ -31,7 +31,7 @@ Do **not** add `init/` to GitHub Actions. Do **not** instruct developers to appl
 ### OpenTofu / Keycloak
 
 - Automation client id default: `tofu` (not `terraform`)
-- OIDC app clients: `access_type = "PUBLIC"`, `pkce_code_challenge_method = "S256"`, `login_theme = "keycloak"`
+- OIDC app clients: `access_type = "PUBLIC"`, `pkce_code_challenge_method = "S256"`, `login_theme = "janus"`
 - Prefer modules under `modules/`; wire them from root `main.tf`
 - Prefer `for_each` over `count`
 - No `outputs.tf` in this repo — do not reintroduce outputs unless asked
@@ -41,6 +41,7 @@ Do **not** add `init/` to GitHub Actions. Do **not** instruct developers to appl
 
 - **prod/dev**: user attributes `hash` and `picture` (admin-only edit); `picture` defaults to `1.jpg`, pattern `digits.jpg` with optional `?v=`; `hash` in default OIDC via profile/client mapper; `picture` via optional `picture` scope
 - **ops**: management apps / Traefik OIDC; `ssl_required = "external"` hardcoded
+- **all realms**: login, account, admin, and email themes are `janus` (`local.theme` in root `main.tf`), from [janus-iam/keycloak-theme](https://github.com/janus-iam/keycloak-theme); it must be installed on the server before apply
 
 ### Applications YAML
 

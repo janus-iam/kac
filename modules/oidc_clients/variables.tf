@@ -17,3 +17,8 @@ variable "default_optional_scopes" {
   description = "Optional scopes assigned to every client in this realm. plain_email, phone, and address are not included."
   type        = list(string)
 }
+
+variable "theme" {
+  description = "Keycloak login theme for every client in this realm. Must be installed on the server."
+  type        = string
+}

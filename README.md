@@ -34,6 +34,14 @@ On **prod** / **dev**:
 - `picture` — admin-only, defaults to `1.jpg`, pattern `digits.jpg` with optional `?v=`; available when the optional `picture` scope is requested
 - `plain_email`, `phone`, and `address` — optional scopes granted only to clients that list them under `optional_scopes`
 
+### Theme
+
+Every realm uses the `janus` theme from [janus-iam/keycloak-theme](https://github.com/janus-iam/keycloak-theme) for its login, account, admin, and email pages. The name is set once, as `local.theme` in [`main.tf`](main.tf).
+
+OpenTofu only selects the theme. Install its JAR in the Keycloak `providers/` directory (and restart the server) **before** merging: the provider checks that the theme exists only at apply time, so the PR plan passes but the apply on `main` fails without it.
+
+The `master` realm is not managed here. To theme the main admin console, set **master → Realm settings → Themes → Admin Console theme** to `janus` by hand.
+
 ## Bootstrap (`init/` — developer machine only)
 
 Run this once (or when rotating the automation client) on your laptop. CI never runs `init/`.
@@ -120,7 +128,7 @@ my-app:
   backchannel_logout_url: https://...  # optional
 ```
 
-Clients are created as `PUBLIC` with PKCE `S256`, `login_theme = "keycloak"`, consent required, and a `hash` protocol mapper. `backchannel_logout_url` is optional; omit it to leave Keycloak back-channel logout unset. Changes land via CI after merge to `main`.
+Clients are created as `PUBLIC` with PKCE `S256`, `login_theme = "janus"`, consent required, and a `hash` protocol mapper. `backchannel_logout_url` is optional; omit it to leave Keycloak back-channel logout unset. Changes land via CI after merge to `main`.
 
 ## Security notes
 
