@@ -1,12 +1,25 @@
 name: Keycloak CI/CD
 on:
-  pull_request:
+  # Never add pull_request or pull_request_target here: `tofu plan` can run code
+  # from the pull request, which would expose the secrets below.
   push:
     branches: ['main']
 
+permissions:
+  contents: read
+
+# One rollout at a time, including while it waits for approval.
+concurrency:
+  group: keycloak-production
+  cancel-in-progress: false
+
 jobs:
-  tofu:
+  plan:
+    name: tofu-plan
     runs-on: ubuntu-latest
+    environment: production
+    outputs:
+      exitcode: ${{ steps.plan.outputs.exitcode }}
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -18,8 +31,12 @@ jobs:
       TF_VAR_realm_viewer_password: ${{ secrets.KC_REALM_VIEWER_PASSWORD }}
       TF_VAR_state_encryption_passphrase: ${{ secrets.TF_STATE_PASSPHRASE }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: opentofu/setup-opentofu@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_wrapper: false
 
       - name: Check required secrets
         run: |
@@ -40,7 +57,7 @@ jobs:
             fi
           done
           if [ "$missing" -ne 0 ]; then
-            echo "::error::Required secrets: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, KC_URL, KC_CLIENT_ID, KC_CLIENT_SECRET, KC_REALM_VIEWER_USERNAME, KC_REALM_VIEWER_PASSWORD, TF_STATE_PASSPHRASE"
+            echo "::error::Required secrets: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, KC_URL, KC_CLIENT_ID, KC_CLIENT_SECRET, KC_REALM_VIEWER_USERNAME, KC_REALM_VIEWER_PASSWORD, TF_STATE_PASSPHRASE"
             exit 1
           fi
 
@@ -48,9 +65,64 @@ jobs:
         run: tofu init
 
       - name: tofu Plan
-        if: github.event_name == 'pull_request'
-        run: tofu plan -no-color
+        id: plan
+        # -detailed-exitcode: 0 = no changes, 1 = error, 2 = changes to apply
+        run: |
+          code=0
+          tofu plan -no-color -detailed-exitcode || code=$?
+          echo "exitcode=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -ne 0 ] && [ "$code" -ne 2 ]; then
+            exit "$code"
+          fi
+
+  # Read the tofu-plan log before approving this job.
+  apply:
+    name: tofu-apply
+    needs: plan
+    if: needs.plan.outputs.exitcode == '2'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      TF_VAR_keycloak_url: ${{ secrets.KC_URL }}
+      TF_VAR_automation_client_id: ${{ secrets.KC_CLIENT_ID }}
+      TF_VAR_automation_client_secret: ${{ secrets.KC_CLIENT_SECRET }}
+      TF_VAR_realm_viewer_username: ${{ secrets.KC_REALM_VIEWER_USERNAME }}
+      TF_VAR_realm_viewer_password: ${{ secrets.KC_REALM_VIEWER_PASSWORD }}
+      TF_VAR_state_encryption_passphrase: ${{ secrets.TF_STATE_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+
+      - name: Check required secrets
+        run: |
+          missing=0
+          for name in \
+            AWS_ACCESS_KEY_ID \
+            AWS_SECRET_ACCESS_KEY \
+            TF_VAR_keycloak_url \
+            TF_VAR_automation_client_id \
+            TF_VAR_automation_client_secret \
+            TF_VAR_realm_viewer_username \
+            TF_VAR_realm_viewer_password \
+            TF_VAR_state_encryption_passphrase
+          do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing or empty: $name (check the matching GitHub Actions secret name)"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::Required secrets: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, KC_URL, KC_CLIENT_ID, KC_CLIENT_SECRET, KC_REALM_VIEWER_USERNAME, KC_REALM_VIEWER_PASSWORD, TF_STATE_PASSPHRASE"
+            exit 1
+          fi
+
+      - name: tofu Init
+        run: tofu init
 
       - name: tofu Apply
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: tofu apply -auto-approve
+        run: tofu apply -auto-approve -no-color

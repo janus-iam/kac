@@ -38,7 +38,7 @@ On **prod** / **dev**:
 
 Every realm uses the `janus` theme from [janus-iam/keycloak-theme](https://github.com/janus-iam/keycloak-theme) for its login, account, admin, and email pages. The name is set once, as `local.theme` in [`main.tf`](main.tf).
 
-OpenTofu only selects the theme. Install its JAR in the Keycloak `providers/` directory (and restart the server) **before** merging: the provider checks that the theme exists only at apply time, so the PR plan passes but the apply on `main` fails without it.
+OpenTofu only selects the theme. Install its JAR in the Keycloak `providers/` directory (and restart the server) **before** merging: the provider checks that the theme exists only at apply time, so the PR checks and the plan pass but the apply on `main` fails without it.
 
 The `master` realm is not managed here. To theme the main admin console, set **master → Realm settings → Themes → Admin Console theme** to `janus` by hand.
 
@@ -62,14 +62,16 @@ Run this once (or when rotating the automation client) on your laptop. CI never 
    tofu apply -var-file=main.tfvars
    ```
 
-3. Copy the `tofu` client secret from the Keycloak admin console (Clients → `tofu` → Credentials) into GitHub Actions secrets (`KC_CLIENT_ID`, `KC_CLIENT_SECRET`, plus `KC_URL`) so CI can run day-2.
+3. Copy the `tofu` client secret from the Keycloak admin console (Clients → `tofu` → Credentials) into the `production` GitHub environment secrets (`KC_CLIENT_ID`, `KC_CLIENT_SECRET`, plus `KC_URL`) so CI can run day-2.
 
 ## Day-2 (CI only)
 
-Day-2 is **not** meant to be applied from a developer machine. Push or open a PR; [`.github/workflows/keycloak.yml`](.github/workflows/keycloak.yml) handles it:
+Day-2 is **not** meant to be applied from a developer machine. CI handles it:
 
-- **pull_request** → `tofu plan`
-- **push to `main`** → `tofu apply -auto-approve`
+- **pull_request** → `tofu fmt -check` and `tofu validate`, without secrets ([`validate.yml`](.github/workflows/validate.yml))
+- **push to `main`** → `tofu plan`, then `tofu apply` if there are changes ([`keycloak.yml`](.github/workflows/keycloak.yml)). Each job waits for approval in the `production` environment; read the plan log before approving the apply. Apply plans again when it runs, so changes made directly in Keycloak in between are not in the log you read.
+
+Pull requests get no plan on purpose: `tofu plan` can run code from the pull request, which would expose the secrets.
 
 State lives in **Cloudflare R2** (S3-compatible) with OpenTofu client-side encryption. Configure [`backend.tf`](backend.tf): replace `REPLACE_BUCKET` and `REPLACE_ACCOUNT_ID` with your R2 bucket name and Cloudflare account ID.
 
@@ -96,7 +98,15 @@ After that, leave applies to CI. `init/` state stays on the laptop (not remoted)
 
 ### GitHub secrets
 
-Day-2 inputs mirror local `main.tfvars` (gitignored). Set these repository secrets:
+Day-2 inputs mirror local `main.tfvars` (gitignored). Set these as secrets of the `production` **environment**, never as repository or organization secrets: any branch can read those.
+
+Set up the environment **before** merging workflow changes that use it. GitHub creates a missing environment without any protection.
+
+1. Settings → Environments → create `production`, add required reviewers, and restrict deployments to the `main` branch.
+2. Add the secrets below to it.
+3. Once a run on `main` succeeds, delete the repository-level copies.
+4. Protect `main` with a ruleset: require a pull request and the `tofu-validate` check, and block force pushes.
+
 
 | Secret | Maps to / purpose |
 |--------|-------------------|
@@ -105,9 +115,10 @@ Day-2 inputs mirror local `main.tfvars` (gitignored). Set these repository secre
 | `KC_CLIENT_SECRET` | `TF_VAR_automation_client_secret` |
 | `KC_REALM_VIEWER_USERNAME` | `TF_VAR_realm_viewer_username` |
 | `KC_REALM_VIEWER_PASSWORD` | `TF_VAR_realm_viewer_password` |
-| `AWS_ACCESS_KEY_ID` | `AWS_ACCESS_KEY_ID` — R2 **Access Key ID** (from R2 → Manage R2 API Tokens), not a Cloudflare API token |
-| `AWS_SECRET_ACCESS_KEY` | `AWS_SECRET_ACCESS_KEY` — matching R2 **Secret Access Key** |
+| `R2_ACCESS_KEY_ID` | `AWS_ACCESS_KEY_ID` — R2 **Access Key ID** (from R2 → Manage R2 API Tokens), not a Cloudflare API token |
+| `R2_SECRET_ACCESS_KEY` | `AWS_SECRET_ACCESS_KEY` — matching R2 **Secret Access Key** |
 | `TF_STATE_PASSPHRASE` | `TF_VAR_state_encryption_passphrase` (≥ 16 chars) |
+| `DISCORD_WEBHOOK_URL` | Drift alerts |
 
 ## OIDC applications
 

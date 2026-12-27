@@ -1,0 +1,32 @@
+name: Validate
+
+# Runs pull request code, so it must never use secrets or an environment.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: tofu-validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+
+      - name: tofu fmt
+        run: tofu fmt -check -recursive
+
+      - name: Validate day-2
+        run: |
+          tofu init -backend=false
+          tofu validate
+
+      - name: Validate init/
+        working-directory: init
+        run: |
+          tofu init -backend=false
+          tofu validate

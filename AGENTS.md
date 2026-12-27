@@ -70,11 +70,13 @@ cd init && tofu validate
 just apply-main <client-secret>
 ```
 
-CI: `.github/workflows/keycloak.yml` — `tofu plan` on PR, `tofu apply` on `main`. Secrets: `KC_URL`, `KC_CLIENT_ID`, `KC_CLIENT_SECRET`.
+CI: `.github/workflows/validate.yml` — `tofu fmt`/`validate` on PR, no secrets. `.github/workflows/keycloak.yml` — `tofu plan` then `tofu apply` on `main`, each approved in the `production` environment, which holds all secrets (listed in `README.md`).
 
 ## Security
 
 - Never put Keycloak admin password or `init/` state in CI
+- Never give PR-triggered workflows secrets, `pull_request_target` or an environment: `tofu plan` can run PR code
+- Pin GitHub Actions to commit SHAs with a version comment
 - Treat state as sensitive (`client_secret` is stored there)
 - Rotate automation client secret if state leaked
 

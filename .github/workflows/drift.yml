@@ -4,9 +4,13 @@ on:
   #  - cron: '0 8 * * *' # Every morning at 8am UTC
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   check-drift:
     runs-on: ubuntu-latest
+    environment: production
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -18,8 +22,10 @@ jobs:
       TF_VAR_realm_viewer_password: ${{ secrets.KC_REALM_VIEWER_PASSWORD }}
       TF_VAR_state_encryption_passphrase: ${{ secrets.TF_STATE_PASSPHRASE }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: opentofu/setup-opentofu@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
 
       - name: Check required secrets
         run: |
@@ -40,7 +46,7 @@ jobs:
             fi
           done
           if [ "$missing" -ne 0 ]; then
-            echo "::error::Required secrets: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, KC_URL, KC_CLIENT_ID, KC_CLIENT_SECRET, KC_REALM_VIEWER_USERNAME, KC_REALM_VIEWER_PASSWORD, TF_STATE_PASSPHRASE"
+            echo "::error::Required secrets: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, KC_URL, KC_CLIENT_ID, KC_CLIENT_SECRET, KC_REALM_VIEWER_USERNAME, KC_REALM_VIEWER_PASSWORD, TF_STATE_PASSPHRASE"
             exit 1
           fi
 
