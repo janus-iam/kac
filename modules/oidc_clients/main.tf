@@ -22,7 +22,7 @@ resource "keycloak_openid_client" "app" {
   enabled     = true
 
   access_type                  = "PUBLIC"
-  login_theme                  = "keycloak"
+  login_theme                  = var.theme
   standard_flow_enabled        = true
   implicit_flow_enabled        = false
   direct_access_grants_enabled = false

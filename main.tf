@@ -1,3 +1,8 @@
+locals {
+  # Must be installed on the Keycloak server: https://github.com/janus-iam/keycloak-theme
+  theme = "janus"
+}
+
 module "realm_master_ro_account" {
   source = "./modules/realm_master_ro_account"
 
@@ -8,6 +13,8 @@ module "realm_master_ro_account" {
 
 module "realms" {
   source = "./modules/realms"
+
+  theme = local.theme
 }
 
 module "oidc_clients" {
@@ -15,6 +22,7 @@ module "oidc_clients" {
   for_each = module.realms.realm_ids
 
   realm_id          = each.value
+  theme             = local.theme
   applications_file = "${path.module}/applications/${each.key}.yaml"
   # role_list is a SAML scope and cannot be assigned to these OIDC clients.
   default_scopes = [

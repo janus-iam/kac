@@ -11,6 +11,11 @@ resource "keycloak_realm" "ops" {
   reset_password_allowed   = true
   edit_username_allowed    = false
 
+  login_theme   = var.theme
+  account_theme = var.theme
+  admin_theme   = var.theme
+  email_theme   = var.theme
+
   internationalization {
     supported_locales = ["en"]
     default_locale    = "en"

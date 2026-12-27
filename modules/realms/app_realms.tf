@@ -11,6 +11,11 @@ resource "keycloak_realm" "app" {
   sso_session_idle_timeout_remember_me = "14d"
   sso_session_max_lifespan_remember_me = "30d"
 
+  login_theme   = var.theme
+  account_theme = var.theme
+  admin_theme   = var.theme
+  email_theme   = var.theme
+
   internationalization {
     supported_locales = ["en"]
     default_locale    = "en"

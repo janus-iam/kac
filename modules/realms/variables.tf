@@ -29,3 +29,8 @@ variable "ops_realm" {
     display_name_html = "<a href='https://getjanus.eu/governance/realms#realm-ops--carna'>Carna</a>"
   }
 }
+
+variable "theme" {
+  description = "Keycloak theme for the login, account, admin, and email pages of every realm. Must be installed on the server."
+  type        = string
+}
