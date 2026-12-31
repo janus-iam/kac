@@ -7,19 +7,20 @@
 //
 // The repository is public: never send tofu output to GitHub or Discord.
 
+import 'varlock/auto-load' // first: checks the settings, and hides secrets in logs
 import { createWebMiddleware } from '@octokit/webhooks'
 import { App, Octokit } from 'octokit'
-import { config } from './config.ts'
+import { ENV } from 'varlock/env'
 import { parsePlanCommand, refusePlan } from './plan.ts'
 import { applyBranch, planCommit } from './tofu.ts'
 
-const [owner = '', repo = ''] = config.repository.split('/')
+const [owner = '', repo = ''] = ENV.REPOSITORY.split('/')
 
 const app = new App({
-  appId: config.appId,
-  privateKey: config.privateKey,
-  webhooks: { secret: config.webhookSecret },
-  Octokit: Octokit.defaults({ baseUrl: config.githubApiUrl })
+  appId: ENV.APP_ID,
+  privateKey: await Bun.file(ENV.PRIVATE_KEY_PATH).text(),
+  webhooks: { secret: ENV.WEBHOOK_SECRET },
+  Octokit: Octokit.defaults({ baseUrl: ENV.GITHUB_API_URL })
 })
 
 // Run one job at a time. GitHub expects an answer to a webhook within 10
@@ -69,7 +70,7 @@ async function plan(octokit: Octokit, number: number, requestedSha?: string): Pr
     octokit.rest.issues.createComment({ owner, repo, issue_number: number, body })
 
   const { data: pull } = await octokit.rest.pulls.get({ owner, repo, pull_number: number })
-  const refusal = refusePlan(pull, requestedSha, config.branch)
+  const refusal = refusePlan(pull, requestedSha, ENV.BRANCH)
   if (refusal) {
     await reply(`⚠️ Not planned: ${refusal}`)
     return
@@ -87,9 +88,9 @@ async function plan(octokit: Octokit, number: number, requestedSha?: string): Pr
 }
 
 async function alertDiscord(content: string): Promise<void> {
-  if (!config.discordWebhookUrl) return
+  if (!ENV.DISCORD_WEBHOOK_URL) return
   try {
-    await fetch(config.discordWebhookUrl, {
+    await fetch(ENV.DISCORD_WEBHOOK_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content })
@@ -100,18 +101,18 @@ async function alertDiscord(content: string): Promise<void> {
 }
 
 app.webhooks.on('push', ({ octokit, payload }) => {
-  if (payload.repository.full_name !== config.repository) return
-  if (payload.ref !== `refs/heads/${config.branch}`) return
+  if (payload.repository.full_name !== ENV.REPOSITORY) return
+  if (payload.ref !== `refs/heads/${ENV.BRANCH}`) return
   enqueue(() => apply(octokit))
 })
 
 app.webhooks.on('issue_comment.created', ({ octokit, payload }) => {
-  if (payload.repository.full_name !== config.repository) return
+  if (payload.repository.full_name !== ENV.REPOSITORY) return
   if (!payload.issue.pull_request) return
   const command = parsePlanCommand(payload.comment.body)
   if (!command) return
   const user = payload.comment.user?.login ?? ''
-  if (!config.planUsers.includes(user)) {
+  if (!ENV.PLAN_USERS.split(' ').includes(user)) {
     console.log(`Ignoring /plan from ${user}`)
     return
   }

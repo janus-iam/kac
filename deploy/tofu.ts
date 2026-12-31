@@ -2,7 +2,7 @@
 
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { config } from './config.ts'
+import { ENV } from 'varlock/env'
 import { summarizePlan } from './plan.ts'
 
 const PLAN_TIMEOUT = 5 * 60 * 1000
@@ -42,9 +42,9 @@ async function check(command: string[], exited: Promise<number>): Promise<void> 
 
 // Makes a fresh clone of the branch, and returns its directory.
 async function clone(name: string): Promise<string> {
-  const cwd = join(config.workDir, name)
+  const cwd = join(ENV.WORK_DIR, name)
   await rm(cwd, { recursive: true, force: true })
-  await run(['git', 'clone', '--quiet', '--branch', config.branch, config.repoUrl, cwd])
+  await run(['git', 'clone', '--quiet', '--branch', ENV.BRANCH, ENV.REPO_URL, cwd])
   return cwd
 }
 

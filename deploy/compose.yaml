@@ -11,12 +11,6 @@ services:
     ports:
       - 127.0.0.1:3000:3000 # for the reverse proxy, which must provide HTTPS
     environment:
-      REPOSITORY: janus-iam/kac
-      REPO_URL: https://github.com/janus-iam/kac.git
-      BRANCH: main
-      PLAN_USERS: newtondotcom # GitHub users who can comment /plan, separated by spaces
-      PRIVATE_KEY_PATH: /run/secrets/github_app_key
-      WORK_DIR: /work
       TF_INPUT: "0"
       TF_IN_AUTOMATION: "1"
       AWS_EC2_METADATA_DISABLED: "true"

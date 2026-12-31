@@ -25,7 +25,7 @@ GitHub Actions only checks formatting and validity: do **not** add credentials, 
 - `modules/realm_master_ro_account` — read-only master user (`view-realm` only)
 - `modules/oidc_clients` — public PKCE clients from YAML
 - `applications/{prod,dev,ops}.yaml` — app definitions per realm
-- `deploy/` — GitHub App in a container (TypeScript, Bun, Octokit, webhooks): applies `main` on push and posts a commit status, and answers `/plan` comments on PRs. `app.ts` (GitHub), `plan.ts` (rules for `/plan`), `tofu.ts` (git and tofu), `config.ts` (settings). Keep it small and idiomatic: prefer what Octokit provides over custom code
+- `deploy/` — GitHub App in a container (TypeScript, Bun, Octokit, webhooks): applies `main` on push and posts a commit status, and answers `/plan` comments on PRs. `app.ts` (GitHub), `plan.ts` (rules for `/plan`), `tofu.ts` (git and tofu), `.env.schema` (settings, checked by varlock: declare every new variable there, never a secret value). Keep it small and idiomatic: prefer what Octokit provides over custom code
 
 ## Conventions
 
@@ -80,6 +80,7 @@ CI: `.github/workflows/keycloak.yml` — `tofu fmt -check`, `tofu validate`, and
 
 - Never put any credential in GitHub, nor the Keycloak admin password or `init/` state on the apply VM
 - `deploy/` must not send `tofu` output to alerts, commit statuses, or PR comments (the repo is public), and must only auto-apply `main`
+- Load varlock with `import 'varlock/auto-load'`, not `varlock run`: that one forwards the stop signal to `tofu` and interrupts a running apply
 - `/plan` runs a PR's code next to the credentials: keep it limited to `PLAN_USERS`, to new comments (not edited ones), and to an explicit full commit for forks
 - Treat state as sensitive (`client_secret` is stored there)
 - Rotate automation client secret if state leaked

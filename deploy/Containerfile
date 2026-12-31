@@ -12,6 +12,7 @@ COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production --ignore-scripts
-COPY *.ts ./
+COPY .env.schema *.ts ./
+COPY .varlock .varlock
 USER kac
 CMD ["bun", "app.ts"]

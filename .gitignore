@@ -50,3 +50,4 @@ deploy/secrets.env
 
 # Node.js
 node_modules/
+deploy/env.d.ts

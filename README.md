@@ -84,7 +84,7 @@ git clone https://github.com/janus-iam/kac.git && cd kac/deploy
 install -m 600 secrets.env.example secrets.env
 ```
 
-Fill in `secrets.env`, and copy the app's private key to `github-app.pem`. The container reads the key as user 10001:
+Fill in `secrets.env` (each setting is described in [`.env.schema`](deploy/.env.schema)), and copy the app's private key to `github-app.pem`. The container reads the key as user 10001:
 
 ```bash
 sudo chown 10001 github-app.pem && sudo chmod 400 github-app.pem
@@ -105,7 +105,7 @@ Each push to `main` is applied, and gets a `keycloak/apply` status. The cause of
 Comment `/plan` on the PR. The app merges it into `main` locally, plans the result, and replies with the number of changes. The full plan is in the logs, because this repository is public.
 
 - **Review the code first:** a plan runs it next to the Keycloak credentials.
-- Only the users in `PLAN_USERS` ([`compose.yaml`](deploy/compose.yaml)) can ask.
+- Only the users in `PLAN_USERS` ([`.env.schema`](deploy/.env.schema)) can ask.
 - For a PR from a fork, add the full commit that you reviewed: `/plan <commit SHA>`.
 
 ### Commands
@@ -122,7 +122,7 @@ Run these from `deploy/`:
 
 If a webhook was missed, resend it from the app's settings, under **Advanced → Recent Deliveries**.
 
-The app is in [`deploy/`](deploy/): `app.ts` handles GitHub events with [Octokit](https://github.com/octokit/octokit.js), `plan.ts` holds the rules for `/plan`, and `tofu.ts` runs `git` and `tofu`. It is written in TypeScript and runs on [Bun](https://bun.sh). Check it with `bun install && bun run typecheck && bun test`.
+The app is in [`deploy/`](deploy/): `app.ts` handles GitHub events with [Octokit](https://github.com/octokit/octokit.js), `plan.ts` holds the rules for `/plan`, and `tofu.ts` runs `git` and `tofu`. It is written in TypeScript and runs on [Bun](https://bun.sh). [varlock](https://varlock.dev) checks the settings at startup and hides secrets in the app's own logs, but not in the output of `tofu`. Check the app with `bun install && bun run typecheck && bun test`.
 
 ## Security
 
