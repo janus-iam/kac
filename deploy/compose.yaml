@@ -2,7 +2,9 @@ name: janus-kac
 
 services:
   kac:
-    build: .
+    build:
+      context: .
+      dockerfile: Containerfile
     image: janus-kac
     init: true
     restart: unless-stopped
