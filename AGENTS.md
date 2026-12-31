@@ -68,13 +68,13 @@ tofu fmt -recursive && tofu validate
 cd init && tofu validate
 
 # Test the apply container
-cd deploy && bun install && bun run typecheck && bun test
+cd deploy && bun install && bun run format && bun run lint && bun run typecheck && bun test
 
 # Day-2 local debug only (normally the apply container)
 just apply-main <client-secret>
 ```
 
-CI: `.github/workflows/keycloak.yml` — `tofu fmt -check`, `tofu validate`, and the `deploy/` tests, without secrets. Credentials live only in `deploy/secrets.env` on the VM (gitignored).
+CI: `.github/workflows/keycloak.yml` — `tofu fmt -check`, `tofu validate`, and the `deploy/` checks (oxfmt, oxlint, types, tests), without secrets. `.github/workflows/container.yml` builds the `deploy/` image, and publishes it from `main` as `ghcr.io/janus-iam/kac` with the built-in `GITHUB_TOKEN`. Credentials live only in `deploy/secrets.env` on the VM (gitignored).
 
 ## Security
 

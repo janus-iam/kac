@@ -42,7 +42,12 @@ async function apply(octokit: Octokit): Promise<void> {
   ) => {
     try {
       await octokit.rest.repos.createCommitStatus({
-        owner, repo, sha, state, description, context: 'keycloak/apply'
+        owner,
+        repo,
+        sha,
+        state,
+        description,
+        context: 'keycloak/apply'
       })
     } catch (error) {
       // Not being able to report must not prevent the apply.

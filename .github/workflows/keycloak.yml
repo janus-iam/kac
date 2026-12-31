@@ -23,6 +23,8 @@ jobs:
         working-directory: deploy
         run: |
           bun install --frozen-lockfile --ignore-scripts
+          bun run format:check
+          bun run lint
           bun run typecheck
           bun test
 

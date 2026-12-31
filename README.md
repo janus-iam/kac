@@ -93,8 +93,10 @@ sudo chown 10001 github-app.pem && sudo chmod 400 github-app.pem
 Make the reverse proxy forward `/webhook`, and only that path, to `127.0.0.1:3000`. Then start the container. It applies `main` immediately.
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
+
+The image is [published](https://github.com/janus-iam/kac/pkgs/container/kac) by GitHub Actions on each change of `deploy/` in `main`. If the download is refused, make the package public in its settings: it contains no secret.
 
 ## Operate
 
@@ -118,11 +120,11 @@ Run these from `deploy/`:
 | `docker compose restart` | Apply `main` again |
 | `docker compose up -d --force-recreate` | Load changes to `secrets.env` or `github-app.pem` |
 | `docker compose exec -w /work/apply kac tofu plan -refresh-only` | Compare live Keycloak with the state |
-| `git pull && docker compose up -d --build` | Update the app |
+| `git pull && docker compose pull && docker compose up -d` | Update the app |
 
 If a webhook was missed, resend it from the app's settings, under **Advanced → Recent Deliveries**.
 
-The app is in [`deploy/`](deploy/): `app.ts` handles GitHub events with [Octokit](https://github.com/octokit/octokit.js), `plan.ts` holds the rules for `/plan`, and `tofu.ts` runs `git` and `tofu`. It is written in TypeScript and runs on [Bun](https://bun.sh). [varlock](https://varlock.dev) checks the settings at startup and hides secrets in the app's own logs, but not in the output of `tofu`. Check the app with `bun install && bun run typecheck && bun test`.
+The app is in [`deploy/`](deploy/): `app.ts` handles GitHub events with [Octokit](https://github.com/octokit/octokit.js), `plan.ts` holds the rules for `/plan`, and `tofu.ts` runs `git` and `tofu`. It is written in TypeScript and runs on [Bun](https://bun.sh). [varlock](https://varlock.dev) checks the settings at startup and hides secrets in the app's own logs, but not in the output of `tofu`. Check the app with `bun install && bun run lint && bun run typecheck && bun test`.
 
 ## Security
 
