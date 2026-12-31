@@ -25,7 +25,7 @@ GitHub Actions only checks formatting and validity: do **not** add credentials, 
 - `modules/realm_master_ro_account` — read-only master user (`view-realm` only)
 - `modules/oidc_clients` — public PKCE clients from YAML
 - `applications/{prod,dev,ops}.yaml` — app definitions per realm
-- `deploy/` — container that polls `main` and applies day-2 (`kac.sh`: `watch`, `apply`, `plan [branch]`, `drift`)
+- `deploy/` — container that polls `main` and applies day-2 and posts a commit status (`kac.py`, Python standard library only: `watch`, `apply`, `plan [branch]`, `drift`)
 
 ## Conventions
 
@@ -67,16 +67,19 @@ cd init && tofu init && tofu apply -var-file=main.tfvars
 tofu fmt -recursive && tofu validate
 cd init && tofu validate
 
+# Test the apply container
+python3 -m unittest discover deploy
+
 # Day-2 local debug only (normally the apply container)
 just apply-main <client-secret>
 ```
 
-CI: `.github/workflows/keycloak.yml` — `tofu fmt -check` and `tofu validate`, without secrets. Credentials live only in `deploy/secrets.env` on the VM (gitignored).
+CI: `.github/workflows/keycloak.yml` — `tofu fmt -check`, `tofu validate`, and the `deploy/` tests, without secrets. Credentials live only in `deploy/secrets.env` on the VM (gitignored).
 
 ## Security
 
 - Never put any credential in GitHub, nor the Keycloak admin password or `init/` state on the apply VM
-- `deploy/kac.sh` must not send `tofu` output to alerts, and must only auto-apply `main`
+- `deploy/kac.py` must not send `tofu` output to alerts or commit statuses, and must only auto-apply `main`
 - Treat state as sensitive (`client_secret` is stored there)
 - Rotate automation client secret if state leaked
 

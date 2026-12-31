@@ -15,6 +15,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: opentofu/setup-opentofu@v2
 
+      - name: Test the apply container
+        run: python3 -m unittest discover deploy
+
       - name: Check formatting
         run: tofu fmt -check -recursive
 

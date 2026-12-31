@@ -11,6 +11,7 @@ services:
     environment:
       REPO_URL: https://github.com/janus-iam/kac.git
       BRANCH: main
+      GITHUB_REPOSITORY: janus-iam/kac # where commit statuses are posted
       POLL_INTERVAL: "120" # seconds between checks of the branch
       RETRY_INTERVAL: "900" # seconds before retrying a failed apply
       TF_IN_AUTOMATION: "1"

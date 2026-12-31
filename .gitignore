@@ -46,3 +46,6 @@ terraform.rc
 
 # Credentials of the apply container
 deploy/secrets.env
+
+# Python
+__pycache__/

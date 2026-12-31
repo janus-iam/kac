@@ -67,13 +67,17 @@ Run this once (or when rotating the automation client) on your laptop. CI never 
 
 ## Day-2 (apply container)
 
-The container in [`deploy/`](deploy/) checks `main` every 2 minutes and runs `tofu apply` when there is a new commit. It needs no inbound port and no GitHub token. A failed apply is retried every 15 minutes. GitHub holds no credentials: [`keycloak.yml`](.github/workflows/keycloak.yml) only runs `tofu fmt -check` and `tofu validate`.
+The container in [`deploy/`](deploy/) checks `main` every 2 minutes and runs `tofu apply` when there is a new commit. It needs no inbound port. A failed apply is retried every 15 minutes, or as soon as a new commit lands. GitHub holds no credentials: [`keycloak.yml`](.github/workflows/keycloak.yml) only runs `tofu fmt -check`, `tofu validate`, and the container's tests.
+
+Each commit that the container applies gets a `keycloak/apply` status on GitHub: pending, then success or failure. When several commits land between two checks, only the latest is applied and gets a status. Statuses are public, so they never include `tofu` output; read the container logs for the cause of a failure.
 
 Anyone who can merge to `main` controls what the container runs, so protect that branch.
 
 ### Install on the VM
 
-Needs Docker with the Compose plugin, and outbound HTTPS to GitHub, `registry.opentofu.org`, R2, and Keycloak.
+Create a GitHub [fine-grained token](https://github.com/settings/personal-access-tokens/new) with `janus-iam` as resource owner, access to this repository only, and the single permission **Commit statuses: Read and write**. It goes in `secrets.env` as `GITHUB_TOKEN`. Replace it before it expires: applies continue without it, but results are only posted once it is valid again.
+
+The VM needs Docker with the Compose plugin, and outbound HTTPS to GitHub, `registry.opentofu.org`, R2, and Keycloak.
 
 ```bash
 git clone https://github.com/janus-iam/kac.git && cd kac/deploy
@@ -105,7 +109,7 @@ Run these from `deploy/`:
 | `docker compose exec kac kac drift` | Compare live Keycloak with the state (exit code 2 = drift) |
 | `git pull && docker compose up -d --build` | Update the container itself; it does not update on its own |
 
-Set `DISCORD_WEBHOOK_URL` in `secrets.env` to get an alert when an apply fails or `kac drift` finds a difference. For a daily drift check, run `docker compose exec -T kac kac drift` from the VM's cron.
+Set `DISCORD_WEBHOOK_URL` in `secrets.env` to get an alert when an apply fails, a status cannot be posted, or `kac drift` finds a difference. For a daily drift check, run `docker compose exec -T kac kac drift` from the VM's cron.
 
 ### State
 
