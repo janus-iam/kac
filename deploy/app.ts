@@ -1,7 +1,7 @@
 // GitHub App that plans and applies the Keycloak configuration.
 //
 //   push to main          -> tofu apply, reported as a commit status
-//   "/plan" on a PR       -> tofu plan, reported as a comment
+//   "/plan <sha>" on a PR -> tofu plan, reported as a comment
 //
 // Based on https://github.com/github/github-app-js-sample
 //
