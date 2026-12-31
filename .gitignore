@@ -48,5 +48,5 @@ terraform.rc
 deploy/secrets.env
 *.pem
 
-# Python
-__pycache__/
+# Node.js
+node_modules/

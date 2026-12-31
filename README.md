@@ -67,30 +67,30 @@ The secret for the next step is in the Keycloak admin console: **master → Clie
 
 - **Cloudflare R2:** a bucket with versioning, matching [`backend.tf`](backend.tf), and an API token with read and write access to that bucket only.
 - **GitHub App:** [create it](https://github.com/organizations/janus-iam/settings/apps/new) under `janus-iam`:
-  1. Uncheck **Webhook → Active**.
-  2. Set two repository permissions to **Read and write**: **Commit statuses** and **Pull requests**.
-  3. Create the app, note its **App ID** and generate a private key.
-  4. Under **Install App**, install it on this repository only.
+  1. Webhook URL: `https://<your-domain>/webhook`, with a secret from `openssl rand -hex 32`.
+  2. Repository permissions: **Commit statuses** and **Pull requests** read and write, **Contents** and **Issues** read-only.
+  3. Events: **Push** and **Issue comment**.
+  4. Create it, note its **App ID**, generate a private key, and install the app on this repository only.
 
 ### 3. Container, on the VM
 
-Requires Docker with Compose.
+Requires Docker with Compose 2.30 or later, and a reverse proxy that provides HTTPS.
 
 ```bash
 git clone https://github.com/janus-iam/kac.git && cd kac/deploy
 ```
 
 ```bash
-sudo install -m 600 -o 10001 secrets.env.example secrets.env
+install -m 600 secrets.env.example secrets.env
 ```
 
-Copy the app's private key to the VM, then:
+Fill in `secrets.env`, and copy the app's private key to `github-app.pem`. The container reads the key as user 1000:
 
 ```bash
-sudo install -m 600 -o 10001 <downloaded-key>.pem github-app.pem
+sudo chown 1000 github-app.pem && sudo chmod 400 github-app.pem
 ```
 
-Fill in `secrets.env` (`sudo nano secrets.env`), then start the container. It applies `main` immediately.
+Make the reverse proxy forward `/webhook`, and only that path, to `127.0.0.1:3000`. Then start the container. It applies `main` immediately.
 
 ```bash
 docker compose up -d --build
@@ -98,15 +98,15 @@ docker compose up -d --build
 
 ## Operate
 
-The container checks `main` every 20 seconds and posts a `keycloak/apply` status on the commit it applies. Failed applies are retried every 15 minutes; the cause is in the logs.
+Each push to `main` is applied, and gets a `keycloak/apply` status. The cause of a failure is in the logs. Failed applies are not retried: restart the container to try again.
 
 ### Plan a pull request
 
-Comment `/plan` (or `@<app-name> plan`) on the PR. The container merges the PR into `main` locally, plans the result, and replies with the number of changes. The full plan is in the logs, because this repository is public.
+Comment `/plan` on the PR. The app merges it into `main` locally, plans the result, and replies with the number of changes. The full plan is in the logs, because this repository is public.
 
 - **Review the code first:** a plan runs it next to the Keycloak credentials.
-- Only the users in `PLAN_USERS` ([`compose.yaml`](deploy/compose.yaml)) can ask. Edited comments are ignored: post a new one.
-- For a PR from a fork, add the full commit that you reviewed: `/plan <40-character commit>`.
+- Only the users in `PLAN_USERS` ([`compose.yaml`](deploy/compose.yaml)) can ask.
+- For a PR from a fork, add the full commit that you reviewed: `/plan <commit SHA>`.
 
 ### Commands
 
@@ -114,12 +114,15 @@ Run these from `deploy/`:
 
 | Command | Effect |
 |---------|--------|
-| `docker compose logs -f` | Follow applies |
-| `docker compose exec kac kac plan [branch]` | Plan `main`, or a branch merged into it. Review the branch first |
-| `docker compose exec kac kac apply` | Apply `main` now |
-| `docker compose exec kac kac drift` | Compare live Keycloak with the state |
-| `docker compose restart` | Load changes to `secrets.env` or `github-app.pem` |
-| `git pull && docker compose up -d --build` | Update the container |
+| `docker compose logs -f` | Follow plans and applies |
+| `docker compose restart` | Apply `main` again |
+| `docker compose up -d --force-recreate` | Load changes to `secrets.env` or `github-app.pem` |
+| `docker compose exec -w /work/apply kac tofu plan -refresh-only` | Compare live Keycloak with the state |
+| `git pull && docker compose up -d --build` | Update the app |
+
+If a webhook was missed, resend it from the app's settings, under **Advanced → Recent Deliveries**.
+
+The app is in [`deploy/`](deploy/): `app.js` handles GitHub events with [Octokit](https://github.com/octokit/octokit.js), `plan-command.js` holds the rules for `/plan`, and `tofu.js` runs `git` and `tofu`. Run its tests with `npm ci && npm test`.
 
 ## Security
 

@@ -1,2 +1,4 @@
 *
-!kac.py
+!package.json
+!package-lock.json
+!*.js

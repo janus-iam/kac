@@ -1,0 +1,14 @@
+{
+  "name": "janus-kac",
+  "description": "GitHub App that plans and applies the Keycloak configuration",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node app.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@octokit/webhooks": "14.4.0",
+    "octokit": "5.0.7"
+  }
+}
