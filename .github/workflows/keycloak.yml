@@ -1,56 +1,30 @@
-name: Keycloak CI/CD
+name: Keycloak checks
 on:
   pull_request:
   push:
     branches: ['main']
 
+permissions:
+  contents: read
+
+# No secrets here: the container in deploy/ applies main, from a VM.
 jobs:
-  tofu:
+  validate:
     runs-on: ubuntu-latest
-    env:
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      AWS_EC2_METADATA_DISABLED: "true"
-      TF_VAR_keycloak_url: ${{ secrets.KC_URL }}
-      TF_VAR_automation_client_id: ${{ secrets.KC_CLIENT_ID }}
-      TF_VAR_automation_client_secret: ${{ secrets.KC_CLIENT_SECRET }}
-      TF_VAR_realm_viewer_username: ${{ secrets.KC_REALM_VIEWER_USERNAME }}
-      TF_VAR_realm_viewer_password: ${{ secrets.KC_REALM_VIEWER_PASSWORD }}
-      TF_VAR_state_encryption_passphrase: ${{ secrets.TF_STATE_PASSPHRASE }}
     steps:
       - uses: actions/checkout@v7
       - uses: opentofu/setup-opentofu@v2
 
-      - name: Check required secrets
+      - name: Check formatting
+        run: tofu fmt -check -recursive
+
+      - name: Validate day-2
         run: |
-          missing=0
-          for name in \
-            AWS_ACCESS_KEY_ID \
-            AWS_SECRET_ACCESS_KEY \
-            TF_VAR_keycloak_url \
-            TF_VAR_automation_client_id \
-            TF_VAR_automation_client_secret \
-            TF_VAR_realm_viewer_username \
-            TF_VAR_realm_viewer_password \
-            TF_VAR_state_encryption_passphrase
-          do
-            if [ -z "${!name}" ]; then
-              echo "::error::Missing or empty: $name (check the matching GitHub Actions secret name)"
-              missing=1
-            fi
-          done
-          if [ "$missing" -ne 0 ]; then
-            echo "::error::Required secrets: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, KC_URL, KC_CLIENT_ID, KC_CLIENT_SECRET, KC_REALM_VIEWER_USERNAME, KC_REALM_VIEWER_PASSWORD, TF_STATE_PASSPHRASE"
-            exit 1
-          fi
+          tofu init -backend=false -lockfile=readonly
+          tofu validate -no-color
 
-      - name: tofu Init
-        run: tofu init
-
-      - name: tofu Plan
-        if: github.event_name == 'pull_request'
-        run: tofu plan -no-color
-
-      - name: tofu Apply
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: tofu apply -auto-approve
+      - name: Validate init
+        working-directory: init
+        run: |
+          tofu init -backend=false -lockfile=readonly
+          tofu validate -no-color

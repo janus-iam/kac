@@ -43,3 +43,6 @@ terraform.rc
 # Optional: ignore plan files saved before destroying OpenTofu configuration
 # Uncomment the line below if you want to ignore planout files.
 # planout
+
+# Credentials of the apply container
+deploy/secrets.env

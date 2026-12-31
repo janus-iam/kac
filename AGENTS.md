@@ -14,9 +14,9 @@ Guidance for AI agents working in **janus-kac** (Keycloak KaC via OpenTofu).
 | Stack | Path | Who runs it |
 |-------|------|-------------|
 | Bootstrap | `init/` | **Developer machine only** (admin password) |
-| Day-2 | root `main.tf` + `modules/` | **CI only** (client `tofu` credentials) |
+| Day-2 | root `main.tf` + `modules/` | **Apply container on a VM only** (`deploy/`, client `tofu` credentials) |
 
-Do **not** add `init/` to GitHub Actions. Do **not** instruct developers to apply day-2 locally as the normal path.
+GitHub Actions only checks formatting and validity: do **not** add credentials, `tofu plan`, or `tofu apply` to it. Do **not** give `init/` credentials to the container. Do **not** instruct developers to apply day-2 locally as the normal path.
 
 ## Layout
 
@@ -25,6 +25,7 @@ Do **not** add `init/` to GitHub Actions. Do **not** instruct developers to appl
 - `modules/realm_master_ro_account` — read-only master user (`view-realm` only)
 - `modules/oidc_clients` — public PKCE clients from YAML
 - `applications/{prod,dev,ops}.yaml` — app definitions per realm
+- `deploy/` — container that polls `main` and applies day-2 (`kac.sh`: `watch`, `apply`, `plan [branch]`, `drift`)
 
 ## Conventions
 
@@ -66,15 +67,16 @@ cd init && tofu init && tofu apply -var-file=main.tfvars
 tofu fmt -recursive && tofu validate
 cd init && tofu validate
 
-# Day-2 local debug only (normally CI)
+# Day-2 local debug only (normally the apply container)
 just apply-main <client-secret>
 ```
 
-CI: `.github/workflows/keycloak.yml` — `tofu plan` on PR, `tofu apply` on `main`. Secrets: `KC_URL`, `KC_CLIENT_ID`, `KC_CLIENT_SECRET`.
+CI: `.github/workflows/keycloak.yml` — `tofu fmt -check` and `tofu validate`, without secrets. Credentials live only in `deploy/secrets.env` on the VM (gitignored).
 
 ## Security
 
-- Never put Keycloak admin password or `init/` state in CI
+- Never put any credential in GitHub, nor the Keycloak admin password or `init/` state on the apply VM
+- `deploy/kac.sh` must not send `tofu` output to alerts, and must only auto-apply `main`
 - Treat state as sensitive (`client_secret` is stored there)
 - Rotate automation client secret if state leaked
 

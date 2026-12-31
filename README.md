@@ -9,7 +9,8 @@ Provider: [`keycloak/keycloak`](https://registry.opentofu.org/providers/keycloak
 | Path | Role | Where it runs |
 |------|------|----------------|
 | `init/` | Bootstrap: confidential `tofu` client in `master` (admin password) | **Dev machine only** |
-| `main.tf` (day-2) | Realms, RO master account, OIDC clients | **CI only** |
+| `main.tf` (day-2) | Realms, RO master account, OIDC clients | **Apply container on a VM** |
+| `deploy/` | The apply container: polls `main` and runs `tofu apply` | VM |
 | `modules/realms` | Realms `prod` (canens), `dev` (proca), `ops` (carna) | via day-2 |
 | `modules/realm_master_ro_account` | Read-only `master` user (`view-realm` only) | via day-2 |
 | `modules/oidc_clients` | Public PKCE clients from YAML, with `hash` claim mapper | via day-2 |
@@ -18,7 +19,7 @@ Provider: [`keycloak/keycloak`](https://registry.opentofu.org/providers/keycloak
 **Split of responsibility**
 
 - `init/` is applied **only on a developer computer**. It needs the Keycloak admin password and must not run in GitHub Actions. The admin account can then be changed.
-- Day-2 (`main.tf` and modules) is applied **only by CI**. Developers change code / YAML and open a PR; CI plans, then applies on `main`.
+- Day-2 (`main.tf` and modules) is applied **only by the container in `deploy/`**, which runs on a VM. Developers change code / YAML and open a PR; GitHub Actions validates it without any credentials, and the container applies `main` after the merge.
 
 ## Realms
 
@@ -38,7 +39,7 @@ On **prod** / **dev**:
 
 Every realm uses the `janus` theme from [janus-iam/keycloak-theme](https://github.com/janus-iam/keycloak-theme) for its login, account, admin, and email pages. The name is set once, as `local.theme` in [`main.tf`](main.tf).
 
-OpenTofu only selects the theme. Install its JAR in the Keycloak `providers/` directory (and restart the server) **before** merging: the provider checks that the theme exists only at apply time, so the PR plan passes but the apply on `main` fails without it.
+OpenTofu only selects the theme. Install its JAR in the Keycloak `providers/` directory (and restart the server) **before** merging: the provider checks that the theme exists only at apply time, so the PR checks pass but the apply on `main` fails without it.
 
 The `master` realm is not managed here. To theme the main admin console, set **master → Realm settings → Themes → Admin Console theme** to `janus` by hand.
 
@@ -62,14 +63,51 @@ Run this once (or when rotating the automation client) on your laptop. CI never 
    tofu apply -var-file=main.tfvars
    ```
 
-3. Copy the `tofu` client secret from the Keycloak admin console (Clients → `tofu` → Credentials) into GitHub Actions secrets (`KC_CLIENT_ID`, `KC_CLIENT_SECRET`, plus `KC_URL`) so CI can run day-2.
+3. Copy the `tofu` client secret from the Keycloak admin console (Clients → `tofu` → Credentials) into `deploy/secrets.env` on the VM (see below).
 
-## Day-2 (CI only)
+## Day-2 (apply container)
 
-Day-2 is **not** meant to be applied from a developer machine. Push or open a PR; [`.github/workflows/keycloak.yml`](.github/workflows/keycloak.yml) handles it:
+The container in [`deploy/`](deploy/) checks `main` every 2 minutes and runs `tofu apply` when there is a new commit. It needs no inbound port and no GitHub token. A failed apply is retried every 15 minutes. GitHub holds no credentials: [`keycloak.yml`](.github/workflows/keycloak.yml) only runs `tofu fmt -check` and `tofu validate`.
 
-- **pull_request** → `tofu plan`
-- **push to `main`** → `tofu apply -auto-approve`
+Anyone who can merge to `main` controls what the container runs, so protect that branch.
+
+### Install on the VM
+
+Needs Docker with the Compose plugin, and outbound HTTPS to GitHub, `registry.opentofu.org`, R2, and Keycloak.
+
+```bash
+git clone https://github.com/janus-iam/kac.git && cd kac/deploy
+```
+
+```bash
+sudo install -m 600 -o 10001 secrets.env.example secrets.env
+```
+
+```bash
+sudo nano secrets.env
+```
+
+```bash
+docker compose up -d --build
+```
+
+The container runs as uid 10001, which must be able to read `secrets.env`. Restart it after changing that file. It applies `main` as soon as it starts.
+
+### Operate
+
+Run these from `deploy/`:
+
+| Command | Effect |
+|---------|--------|
+| `docker compose logs -f` | Follow applies |
+| `docker compose exec kac kac plan [branch]` | Plan `main`, or a PR branch before merging it. Planning runs that branch's code with the credentials, so review it first |
+| `docker compose exec kac kac apply` | Apply `main` now |
+| `docker compose exec kac kac drift` | Compare live Keycloak with the state (exit code 2 = drift) |
+| `git pull && docker compose up -d --build` | Update the container itself; it does not update on its own |
+
+Set `DISCORD_WEBHOOK_URL` in `secrets.env` to get an alert when an apply fails or `kac drift` finds a difference. For a daily drift check, run `docker compose exec -T kac kac drift` from the VM's cron.
+
+### State
 
 State lives in **Cloudflare R2** (S3-compatible) with OpenTofu client-side encryption. Configure [`backend.tf`](backend.tf): replace `REPLACE_BUCKET` and `REPLACE_ACCOUNT_ID` with your R2 bucket name and Cloudflare account ID.
 
@@ -92,22 +130,7 @@ export TF_VAR_automation_client_secret="..."
 tofu init -migrate-state
 ```
 
-After that, leave applies to CI. `init/` state stays on the laptop (not remoted).
-
-### GitHub secrets
-
-Day-2 inputs mirror local `main.tfvars` (gitignored). Set these repository secrets:
-
-| Secret | Maps to / purpose |
-|--------|-------------------|
-| `KC_URL` | `TF_VAR_keycloak_url` |
-| `KC_CLIENT_ID` | `TF_VAR_automation_client_id` |
-| `KC_CLIENT_SECRET` | `TF_VAR_automation_client_secret` |
-| `KC_REALM_VIEWER_USERNAME` | `TF_VAR_realm_viewer_username` |
-| `KC_REALM_VIEWER_PASSWORD` | `TF_VAR_realm_viewer_password` |
-| `AWS_ACCESS_KEY_ID` | `AWS_ACCESS_KEY_ID` — R2 **Access Key ID** (from R2 → Manage R2 API Tokens), not a Cloudflare API token |
-| `AWS_SECRET_ACCESS_KEY` | `AWS_SECRET_ACCESS_KEY` — matching R2 **Secret Access Key** |
-| `TF_STATE_PASSPHRASE` | `TF_VAR_state_encryption_passphrase` (≥ 16 chars) |
+After that, leave applies to the container. `init/` state stays on the laptop (not remoted).
 
 ## OIDC applications
 
@@ -128,11 +151,11 @@ my-app:
   backchannel_logout_url: https://...  # optional
 ```
 
-Clients are created as `PUBLIC` with PKCE `S256`, `login_theme = "janus"`, consent required, and a `hash` protocol mapper. `backchannel_logout_url` is optional; omit it to leave Keycloak back-channel logout unset. Changes land via CI after merge to `main`.
+Clients are created as `PUBLIC` with PKCE `S256`, `login_theme = "janus"`, consent required, and a `hash` protocol mapper. `backchannel_logout_url` is optional; omit it to leave Keycloak back-channel logout unset. Changes are applied by the container after merge to `main`.
 
 ## Security notes
 
-- Keep the admin password and `init/` state on the developer machine; do not put them in CI.
+- Keep the admin password and `init/` state on the developer machine; do not put them in GitHub or on the apply VM.
 - `*.tfstate` and `*.tfvars` are gitignored — never commit them (`client_secret` lives in state).
-- Day-2 state is stored in R2 and encrypted client-side with `TF_STATE_PASSPHRASE`; never commit the passphrase or R2 API keys.
+- Day-2 state is stored in R2 and encrypted client-side with `TF_VAR_state_encryption_passphrase`; never commit the passphrase or R2 API keys.
 - Rotate the automation client secret if state was ever exposed in git history.
