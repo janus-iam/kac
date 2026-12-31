@@ -15,15 +15,16 @@ jobs:
       - uses: actions/checkout@v7
       - uses: opentofu/setup-opentofu@v2
 
-      - uses: actions/setup-node@v6
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
+          bun-version: 1.5.0
 
       - name: Test the apply container
         working-directory: deploy
         run: |
-          npm ci --ignore-scripts
-          npm test
+          bun install --frozen-lockfile --ignore-scripts
+          bun run typecheck
+          bun test
 
       - name: Check formatting
         run: tofu fmt -check -recursive

@@ -84,10 +84,10 @@ git clone https://github.com/janus-iam/kac.git && cd kac/deploy
 install -m 600 secrets.env.example secrets.env
 ```
 
-Fill in `secrets.env`, and copy the app's private key to `github-app.pem`. The container reads the key as user 1000:
+Fill in `secrets.env`, and copy the app's private key to `github-app.pem`. The container reads the key as user 10001:
 
 ```bash
-sudo chown 1000 github-app.pem && sudo chmod 400 github-app.pem
+sudo chown 10001 github-app.pem && sudo chmod 400 github-app.pem
 ```
 
 Make the reverse proxy forward `/webhook`, and only that path, to `127.0.0.1:3000`. Then start the container. It applies `main` immediately.
@@ -122,7 +122,7 @@ Run these from `deploy/`:
 
 If a webhook was missed, resend it from the app's settings, under **Advanced → Recent Deliveries**.
 
-The app is in [`deploy/`](deploy/): `app.js` handles GitHub events with [Octokit](https://github.com/octokit/octokit.js), `plan-command.js` holds the rules for `/plan`, and `tofu.js` runs `git` and `tofu`. Run its tests with `npm ci && npm test`.
+The app is in [`deploy/`](deploy/): `app.ts` handles GitHub events with [Octokit](https://github.com/octokit/octokit.js), `plan.ts` holds the rules for `/plan`, and `tofu.ts` runs `git` and `tofu`. It is written in TypeScript and runs on [Bun](https://bun.sh). Check it with `bun install && bun run typecheck && bun test`.
 
 ## Security
 

@@ -25,7 +25,7 @@ GitHub Actions only checks formatting and validity: do **not** add credentials, 
 - `modules/realm_master_ro_account` — read-only master user (`view-realm` only)
 - `modules/oidc_clients` — public PKCE clients from YAML
 - `applications/{prod,dev,ops}.yaml` — app definitions per realm
-- `deploy/` — GitHub App in a container (JavaScript, Octokit, webhooks): applies `main` on push and posts a commit status, and answers `/plan` comments on PRs. `app.js` (GitHub), `plan-command.js` (rules for `/plan`), `tofu.js` (git and tofu). Keep it small and idiomatic: prefer what Octokit provides over custom code
+- `deploy/` — GitHub App in a container (TypeScript, Bun, Octokit, webhooks): applies `main` on push and posts a commit status, and answers `/plan` comments on PRs. `app.ts` (GitHub), `plan.ts` (rules for `/plan`), `tofu.ts` (git and tofu), `config.ts` (settings). Keep it small and idiomatic: prefer what Octokit provides over custom code
 
 ## Conventions
 
@@ -68,7 +68,7 @@ tofu fmt -recursive && tofu validate
 cd init && tofu validate
 
 # Test the apply container
-cd deploy && npm ci && npm test
+cd deploy && bun install && bun run typecheck && bun test
 
 # Day-2 local debug only (normally the apply container)
 just apply-main <client-secret>
