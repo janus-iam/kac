@@ -1,0 +1,18 @@
+FROM ghcr.io/opentofu/opentofu:1.13.14-minimal AS tofu
+FROM oven/bun:1.5.0 AS bun
+
+FROM ubuntu:26.04
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates git \
+  && rm -rf /var/lib/apt/lists/* \
+  && useradd --create-home --uid 10001 kac \
+  && install -d -o kac -g kac /work
+COPY --from=tofu /usr/local/bin/tofu /usr/local/bin/tofu
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+WORKDIR /app
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile --production --ignore-scripts
+COPY .env.schema *.ts ./
+COPY .varlock .varlock
+USER kac
+CMD ["bun", "app.ts"]

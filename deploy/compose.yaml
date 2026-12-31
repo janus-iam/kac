@@ -1,0 +1,43 @@
+name: janus-kac
+
+services:
+  kac:
+    image: ghcr.io/janus-iam/kac:latest # built by .github/workflows/container.yml
+    init: true
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:3000:3000 # for the reverse proxy, which must provide HTTPS
+    environment:
+      TF_INPUT: '0'
+      TF_IN_AUTOMATION: '1'
+      AWS_EC2_METADATA_DISABLED: 'true'
+      GIT_TERMINAL_PROMPT: '0'
+    env_file:
+      - path: secrets.env
+        format: raw # values are literal: no quotes, no escaping
+    secrets:
+      - github_app_key
+    volumes:
+      - work:/work
+    # Hardening: no root, read-only image.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # On stop, let a running apply finish so that it releases the state lock.
+    stop_grace_period: 10m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+
+secrets:
+  github_app_key:
+    file: ./github-app.pem
+
+volumes:
+  work:
