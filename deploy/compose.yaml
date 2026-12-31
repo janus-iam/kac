@@ -11,12 +11,14 @@ services:
     environment:
       REPO_URL: https://github.com/janus-iam/kac.git
       BRANCH: main
-      GITHUB_REPOSITORY: janus-iam/kac # where commit statuses are posted
-      POLL_INTERVAL: "120" # seconds between checks of the branch
+      GITHUB_REPOSITORY: janus-iam/kac
+      PLAN_USERS: newtondotcom # GitHub users who can comment /plan, separated by spaces
+      POLL_INTERVAL: "20" # seconds between checks of the branch and comments
       RETRY_INTERVAL: "900" # seconds before retrying a failed apply
       TF_IN_AUTOMATION: "1"
     secrets:
       - kac_env
+      - github_app_key
     volumes:
       - work:/work
     # Hardening: no published ports, no root, read-only image.
@@ -38,6 +40,8 @@ services:
 secrets:
   kac_env:
     file: ./secrets.env
+  github_app_key:
+    file: ./github-app.pem
 
 volumes:
   work:

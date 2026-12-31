@@ -12,7 +12,7 @@ GitHub Actions only validates the code and holds no credentials.
 
 ## Add or change an application
 
-Edit `applications/<realm>.yaml` and open a PR. The change is applied after the merge.
+Edit `applications/<realm>.yaml` and open a PR. Comment `/plan` on it to see what would change; it is applied after the merge.
 
 ```yaml
 my-app: # client_id
@@ -63,10 +63,14 @@ cd init && tofu init && tofu apply -var-file=main.tfvars
 
 The secret for the next step is in the Keycloak admin console: **master → Clients → tofu → Credentials**.
 
-### 2. State storage and GitHub token
+### 2. State storage and GitHub App
 
 - **Cloudflare R2:** a bucket with versioning, matching [`backend.tf`](backend.tf), and an API token with read and write access to that bucket only.
-- **GitHub:** a [fine-grained token](https://github.com/settings/personal-access-tokens/new) owned by `janus-iam`, for this repository only, with only **Commit statuses: Read and write**.
+- **GitHub App:** [create it](https://github.com/organizations/janus-iam/settings/apps/new) under `janus-iam`:
+  1. Uncheck **Webhook → Active**.
+  2. Set two repository permissions to **Read and write**: **Commit statuses** and **Pull requests**.
+  3. Create the app, note its **App ID** and generate a private key.
+  4. Under **Install App**, install it on this repository only.
 
 ### 3. Container, on the VM
 
@@ -80,6 +84,12 @@ git clone https://github.com/janus-iam/kac.git && cd kac/deploy
 sudo install -m 600 -o 10001 secrets.env.example secrets.env
 ```
 
+Copy the app's private key to the VM, then:
+
+```bash
+sudo install -m 600 -o 10001 <downloaded-key>.pem github-app.pem
+```
+
 Fill in `secrets.env` (`sudo nano secrets.env`), then start the container. It applies `main` immediately.
 
 ```bash
@@ -88,22 +98,32 @@ docker compose up -d --build
 
 ## Operate
 
-The container checks `main` every 2 minutes and posts a `keycloak/apply` status on the commit it applies. Failed applies are retried every 15 minutes; the cause is in the logs.
+The container checks `main` every 20 seconds and posts a `keycloak/apply` status on the commit it applies. Failed applies are retried every 15 minutes; the cause is in the logs.
+
+### Plan a pull request
+
+Comment `/plan` (or `@<app-name> plan`) on the PR. The container merges the PR into `main` locally, plans the result, and replies with the number of changes. The full plan is in the logs, because this repository is public.
+
+- **Review the code first:** a plan runs it next to the Keycloak credentials.
+- Only the users in `PLAN_USERS` ([`compose.yaml`](deploy/compose.yaml)) can ask. Edited comments are ignored: post a new one.
+- For a PR from a fork, add the full commit that you reviewed: `/plan <40-character commit>`.
+
+### Commands
 
 Run these from `deploy/`:
 
 | Command | Effect |
 |---------|--------|
 | `docker compose logs -f` | Follow applies |
-| `docker compose exec kac kac plan [branch]` | Plan `main` or a PR branch. This runs the branch's code with the credentials: review it first |
+| `docker compose exec kac kac plan [branch]` | Plan `main`, or a branch merged into it. Review the branch first |
 | `docker compose exec kac kac apply` | Apply `main` now |
 | `docker compose exec kac kac drift` | Compare live Keycloak with the state |
-| `docker compose restart` | Load changes to `secrets.env` |
+| `docker compose restart` | Load changes to `secrets.env` or `github-app.pem` |
 | `git pull && docker compose up -d --build` | Update the container |
 
 ## Security
 
 - Protect `main`: whoever can merge controls Keycloak and the container.
 - Keep the admin password and the `init/` state on your laptop only.
-- Never commit state, `*.tfvars` or `secrets.env`. If one leaks, rotate its credentials.
+- Never commit state, `*.tfvars`, `secrets.env` or `github-app.pem`. If one leaks, rotate its credentials.
 - Keep a copy of the state passphrase in a password manager: without it, the state is lost.

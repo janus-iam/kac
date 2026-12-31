@@ -25,7 +25,7 @@ GitHub Actions only checks formatting and validity: do **not** add credentials, 
 - `modules/realm_master_ro_account` — read-only master user (`view-realm` only)
 - `modules/oidc_clients` — public PKCE clients from YAML
 - `applications/{prod,dev,ops}.yaml` — app definitions per realm
-- `deploy/` — container that polls `main` and applies day-2 and posts a commit status (`kac.py`, Python standard library only: `watch`, `apply`, `plan [branch]`, `drift`)
+- `deploy/` — container that polls `main` and applies day-2 posts a commit status, and answers `/plan` comments on PRs as a GitHub App (`kac.py`, Python, only PyJWT and cryptography besides the standard library: `watch`, `apply`, `plan [branch]`, `drift`)
 
 ## Conventions
 
@@ -68,7 +68,7 @@ tofu fmt -recursive && tofu validate
 cd init && tofu validate
 
 # Test the apply container
-python3 -m unittest discover deploy
+python3 -m unittest discover deploy # needs PyJWT and cryptography
 
 # Day-2 local debug only (normally the apply container)
 just apply-main <client-secret>
@@ -79,7 +79,8 @@ CI: `.github/workflows/keycloak.yml` — `tofu fmt -check`, `tofu validate`, and
 ## Security
 
 - Never put any credential in GitHub, nor the Keycloak admin password or `init/` state on the apply VM
-- `deploy/kac.py` must not send `tofu` output to alerts or commit statuses, and must only auto-apply `main`
+- `deploy/kac.py` must not send `tofu` output to alerts, commit statuses, or PR comments (the repo is public), and must only auto-apply `main`
+- `/plan` runs a PR's code next to the credentials: keep it limited to `PLAN_USERS`, to unedited comments, and to an explicit full commit for forks
 - Treat state as sensitive (`client_secret` is stored there)
 - Rotate automation client secret if state leaked
 

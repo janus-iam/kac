@@ -16,7 +16,10 @@ jobs:
       - uses: opentofu/setup-opentofu@v2
 
       - name: Test the apply container
-        run: python3 -m unittest discover deploy
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy python3-cryptography python3-jwt
+          /usr/bin/python3 -m unittest discover deploy
 
       - name: Check formatting
         run: tofu fmt -check -recursive
