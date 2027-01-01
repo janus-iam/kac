@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm # native arm64, without emulation
     permissions:
       contents: read
       packages: write # pull requests from forks only get read access
@@ -36,6 +36,7 @@ jobs:
         with:
           context: deploy
           file: deploy/Containerfile
+          platforms: linux/arm64
           push: ${{ github.ref == 'refs/heads/main' }}
           tags: |
             ${{ env.IMAGE }}:latest
