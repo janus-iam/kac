@@ -2,7 +2,7 @@
 
 example-app:
   display_name: Example App
-  description: Sample public PKCE OIDC client
+  description: Sample public PKCE OIDC client (plan test)
   homepage_url: https://app.example.com/
   valid_redirect_uris:
     - https://app.example.com/*
