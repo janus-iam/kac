@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04-arm # native arm64, without emulation
+    runs-on: ubuntu-26.04-arm # native arm64, without emulation
     permissions:
       contents: read
       packages: write # pull requests from forks only get read access
