@@ -81,7 +81,8 @@ CI: `.github/workflows/keycloak.yml` — `tofu fmt -check`, `tofu validate`, and
 - Never put any credential in GitHub, nor the Keycloak admin password or `init/` state on the apply VM
 - `deploy/` must not send `tofu` output to alerts, commit statuses, or PR comments (the repo is public), and must only auto-apply `main`
 - Load varlock with `import 'varlock/auto-load'`, not `varlock run`: that one forwards the stop signal to `tofu` and interrupts a running apply
-- `/plan` runs a PR's code next to the credentials: keep it limited to `PLAN_USERS`, to new comments (not edited ones), and to an explicit full commit for forks
+- `/plan` runs a PR's code next to the credentials: keep it limited to `PLAN_USERS`, to new comments (not edited ones), and to an explicit full commit SHA, on every PR
+- Workflows: pin every action to a commit SHA, with its version in a comment (Renovate updates both)
 - Treat state as sensitive (`client_secret` is stored there)
 - Rotate automation client secret if state leaked
 

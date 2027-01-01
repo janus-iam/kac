@@ -2,12 +2,7 @@ import { expect, test } from 'bun:test'
 import { parsePlanCommand, refusePlan, summarizePlan } from './plan.ts'
 
 const SHA = 'a'.repeat(40)
-const pull = {
-  state: 'open',
-  base: { ref: 'main', repo: { full_name: 'acme/kac' } },
-  head: { sha: SHA, repo: { full_name: 'acme/kac' } }
-}
-const fork = { ...pull, head: { sha: SHA, repo: { full_name: 'eve/kac' } } }
+const pull = { state: 'open', base: { ref: 'main' }, head: { sha: SHA } }
 
 test('finds the /plan command', () => {
   expect(parsePlanCommand('/plan')).toEqual({ sha: undefined })
@@ -21,22 +16,15 @@ test('ignores other comments', () => {
   }
 })
 
-test('plans a branch of the repository', () => {
-  expect(refusePlan(pull, undefined, 'main')).toBeNull()
+test('plans only the reviewed commit', () => {
+  expect(refusePlan(pull, SHA, 'main')).toBeNull()
+  expect(refusePlan(pull, undefined, 'main')).toMatch(/review the pull request/)
   expect(refusePlan(pull, 'b'.repeat(40), 'main')).toMatch(/latest commit is now/)
 })
 
-test('plans a fork only with the reviewed commit', () => {
-  expect(refusePlan(fork, undefined, 'main')).toMatch(/fork/)
-  expect(refusePlan(fork, 'b'.repeat(40), 'main')).toMatch(/latest commit is now/)
-  expect(refusePlan(fork, SHA, 'main')).toBeNull()
-  const deletedFork = { ...fork, head: { sha: SHA, repo: null } }
-  expect(refusePlan(deletedFork, undefined, 'main')).toMatch(/fork/)
-})
-
 test('refuses closed or retargeted pull requests', () => {
-  expect(refusePlan({ ...pull, state: 'closed' }, undefined, 'main')).toMatch(/closed/)
-  expect(refusePlan(pull, undefined, 'other')).toMatch(/does not target/)
+  expect(refusePlan({ ...pull, state: 'closed' }, SHA, 'main')).toMatch(/closed/)
+  expect(refusePlan(pull, SHA, 'other')).toMatch(/does not target/)
 })
 
 test('summarizes a plan', () => {

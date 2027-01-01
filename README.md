@@ -12,7 +12,7 @@ GitHub Actions only validates the code and holds no credentials.
 
 ## Add or change an application
 
-Edit `applications/<realm>.yaml` and open a PR. Comment `/plan` on it to see what would change; it is applied after the merge.
+Edit `applications/<realm>.yaml` and open a PR. [Ask for a plan](#plan-a-pull-request) to see what would change; it is applied after the merge.
 
 ```yaml
 my-app: # client_id
@@ -104,11 +104,10 @@ Each push to `main` is applied, and gets a `keycloak/apply` status. The cause of
 
 ### Plan a pull request
 
-Comment `/plan` on the PR. The app merges it into `main` locally, plans the result, and replies with the number of changes. The full plan is in the logs, because this repository is public.
+Review the PR, then comment `/plan <commit SHA>` with the full SHA of the commit that you reviewed. The app merges it into `main` locally, plans the result, and replies with the number of changes. The full plan is in the logs, because this repository is public.
 
-- **Review the code first:** a plan runs it next to the Keycloak credentials.
+- **Review the code first:** a plan runs it next to the Keycloak credentials. The app refuses if a newer commit was pushed since.
 - Only the users in `PLAN_USERS` ([`.env.schema`](deploy/.env.schema)) can ask.
-- For a PR from a fork, add the full commit that you reviewed: `/plan <commit SHA>`.
 
 ### Commands
 

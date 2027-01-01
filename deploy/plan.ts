@@ -2,8 +2,8 @@
 
 export interface PullRequest {
   state: string
-  base: { ref: string; repo: { full_name: string } }
-  head: { sha: string; repo: { full_name: string } | null }
+  base: { ref: string }
+  head: { sha: string }
 }
 
 export interface PlanJson {
@@ -27,12 +27,11 @@ export function refusePlan(
   if (pull.state !== 'open') return 'this pull request is closed.'
   if (pull.base.ref !== branch) return `this pull request does not target \`${branch}\`.`
 
-  // The author of a fork can push again right after the review.
-  const isFork = pull.head.repo?.full_name !== pull.base.repo.full_name
-  if (isFork && !requestedSha) {
-    return 'this is a fork. Review it, then comment `/plan <full commit SHA>` with the commit that you reviewed.'
+  // Someone can push again right after the review.
+  if (!requestedSha) {
+    return 'review the pull request, then comment `/plan <full commit SHA>` with the commit that you reviewed.'
   }
-  if (requestedSha && requestedSha !== pull.head.sha) {
+  if (requestedSha !== pull.head.sha) {
     return `the latest commit is now ${pull.head.sha}. Review it, then ask again.`
   }
   return null
