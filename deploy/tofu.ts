@@ -31,7 +31,8 @@ async function capture(command: string[], options: RunOptions = {}): Promise<str
     stdout: 'pipe',
     stderr: 'inherit'
   })
-  const output = await new Response(process.stdout).text()
+  // Not with Response: varlock scans it, and the JSON of a plan contains secrets.
+  const output = await Bun.readableStreamToText(process.stdout)
   await check(command, process.exited)
   return output
 }
